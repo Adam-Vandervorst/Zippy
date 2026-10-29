@@ -32,6 +32,7 @@ executable and machine-checked counterpart of that paper.
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Generated decision cases with closed traces, per-backend certificates, certified Pareto selection, counted runs beside predicted intervals, and scalar predictors evaluated on the same frontier; machine-readable twin `proofs/decisions/`. |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | Generated acceptance status — GREEN / CONDITIONAL / UNSOUND / SOUND-BUT-NOT-USEFUL / UNMEASURED — derived from acceptance criteria, recorded gates, proof closures, and committed evidence; `--check` fails on drift. |
 | [`proofs/puzzle15/REPORT.md`](proofs/puzzle15/REPORT.md) | Generated puzzle15 derivation report: state-space theorems, checked expansion, per-declaration/backend certificates, usefulness verdicts, and the source of symbolic imprecision. |
+| [`docs/WORDS.md`](docs/WORDS.md) | **Zippy_bits and Zippy_bytes**: the same algebra over a two- and a 256-letter alphabet (`WordLanguages.scala`, reference backends: a set of big ints and a set of byte arrays), and seven order-preserving prefix-code translations between them and Zippy_symbols (`WordCodes.scala`, `WordTranslate.scala`), checked as commuting squares. |
 | [`docs/TRUSTED.md`](docs/TRUSTED.md) | **The complete trusted base**: every assumption a `PROVED` verdict rests on, and the three open obligations that are gaps rather than assumptions. |
 
 ## Requirements

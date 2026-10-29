@@ -385,7 +385,9 @@ def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceC
     case Space.GroundedPS(p, f) => f(PathValue(recp(p))).paths
     case Space.GroundedSS(s, f) => f(SpaceValue(recs(s))).paths
     case Space.Range(x, lo, hi) => sliceRange(recs(x), lo, hi)  // ordered trie-slice (canonical path order)
-  SpaceValue(recs(s))
+  // WordsOracle.scala: off unless `-Dzippy.words.oracle` is set; then every top-level evaluation is
+  // also checked through the bit and byte translations, after it has produced its value
+  if WordsOracle.enabled then WordsOracle.observed(s, pc, sc, rc)(SpaceValue(recs(s))) else SpaceValue(recs(s))
 
 /** Lossless textual codec for the `Literal` constant carried by operation-graph nodes.
  *  The previous encoding (newline-joined `PathValue.show`) was ambiguous: an empty space and
