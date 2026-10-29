@@ -1,6 +1,6 @@
 package morkl
 
-import java.io.{File, FileOutputStream, ObjectOutputStream, PrintWriter}
+import java.io.{BufferedInputStream, BufferedOutputStream, EOFException, File, FileInputStream, FileOutputStream, ObjectInputStream, ObjectOutputStream, PrintWriter}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.mutable
 
@@ -36,10 +36,20 @@ import scala.collection.mutable
  *  for replay).
  *
  *  Tuning (system properties): `zippy.words.oracle.perProgram` (3), `.maxPaths` (50000: inputs, literals
- *  and result together), `.steps` (20 000 000 per translated evaluation), `.millis` (20 000 per check). */
+ *  and result together), `.steps` (20 000 000 per translated evaluation), `.millis` (20 000 per check).
+ *
+ *  CAPTURE.  `-Dzippy.words.capture=<dir>` (on its own or beside the oracle) records every evaluation
+ *  that passes the same filters as a [[Case]] — program, inputs, `eval`'s value and how long `eval`
+ *  took — in `<dir>/cases-<pid>.bin`, for back-ends that run out of process (FstBackend.scala), which
+ *  replay them with [[readCases]].  Without `zippy.words.oracle` nothing is checked in-process.
+ *
+ *  The same hook sits at the top of `evalI` and `execZ`, so the workloads of benchmarks that time only
+ *  the trie executors are observed too (a top-level evaluation is one not nested in another of the
+ *  three). */
 object WordsOracle:
   private val dir: Option[File] = sys.props.get("zippy.words.oracle").filter(_.nonEmpty).map(new File(_))
-  val enabled: Boolean = dir.isDefined
+  private val captureDir: Option[File] = sys.props.get("zippy.words.capture").filter(_.nonEmpty).map(new File(_))
+  val enabled: Boolean = dir.isDefined || captureDir.isDefined
   private def prop(k: String, d: Long): Long = sys.props.get(s"zippy.words.oracle.$k").flatMap(_.toLongOption).getOrElse(d)
   private val perProgram = prop("perProgram", 3)
   private val maxPaths = prop("maxPaths", 50000)
@@ -50,13 +60,29 @@ object WordsOracle:
 
   /** `eval`'s hook: compute `run`, then check it if this is a top-level evaluation */
   def observed(s: Space, pc: PathContext, sc: SpaceContext, rc: PartialFunction[RoutinePtr, Routine])(run: => SpaceValue): SpaceValue =
+    observe(s, pc, () => sc, rc, "eval")(run)(identity)
+
+  /** the same hook at the top of `evalI` and `execZ` (the benchmarks time those alone), whose inputs and
+   *  value are tries; they are read as sets only when the evaluation is observed */
+  def observedTrie(s: Space, pc: PathContext, ic: Map[SpaceMention, ITrie], rc: PartialFunction[RoutinePtr, Routine],
+                   executor: String)(run: => ITrie): ITrie =
+    val sc = new SpaceContext:
+      override def resolve(sm: SpaceMention): SpaceValue =
+        ic.getOrElse(sm, throw RuntimeException(s"$sm space mention not resolved")).toSpaceValue
+    observe(s, pc, () => sc, rc, executor)(run)(_.toSpaceValue)
+
+  private def observe[A](s: Space, pc: PathContext, sc: () => SpaceContext, rc: PartialFunction[RoutinePtr, Routine],
+                         executor: String)(run: => A)(value: A => SpaceValue): A =
     val d = depth.get
     depth.set(d + 1)
+    val t0 = System.nanoTime
     val out = try run finally depth.set(d)
+    val nanos = System.nanoTime - t0
     if d == 0 then
       depth.set(1)
       try
-        if EffortSink.isCounting then EffortSink.count(check(s, pc, sc, rc, out)) else check(s, pc, sc, rc, out)
+        def go(): Unit = check(s, pc, sc(), rc, value(out), nanos, executor)
+        if EffortSink.isCounting then EffortSink.count(go()) else go()
       catch case t: Throwable => Stats.of(suite()).note("oracle-crash", t.getClass.getSimpleName)
       finally depth.set(0)
     out
@@ -89,7 +115,8 @@ object WordsOracle:
   private lazy val pid: Long = ProcessHandle.current.pid
   private lazy val register: Unit =
     dir.foreach(_.mkdirs())
-    Runtime.getRuntime.addShutdownHook(Thread(() => writeSummary()))
+    captureDir.foreach(_.mkdirs())
+    Runtime.getRuntime.addShutdownHook(Thread(() => { writeSummary(); closeCapture() }))
 
   private val suiteCache = new java.util.concurrent.ConcurrentHashMap[String, java.lang.Boolean]()
   /** the munit suite on the stack — sbt forks one JVM per suite, scala-cli runs several in one */
@@ -104,7 +131,7 @@ object WordsOracle:
     Thread.currentThread.getStackTrace.iterator.map(_.getClassName.takeWhile(_ != '$'))
       .find(n => n.startsWith("morkl.") && isSuite(n)).getOrElse("(no suite)")
 
-  private def writeSummary(): Unit = dir.foreach { d =>
+  private def writeSummary(): Unit = (dir orElse captureDir).foreach { d =>
     val w = PrintWriter(File(d, s"summary-$pid.tsv"), "UTF-8")
     try
       for (suite, st) <- Stats.all do
@@ -116,11 +143,58 @@ object WordsOracle:
     finally w.close()
   }
 
+  // ---- capture ------------------------------------------------------------------------------------
+
+  /** one recorded top-level evaluation: `executor` (`eval`, `evalI` or `execZ`) of `program` under `env`
+   *  returned `out` in `evalNanos`.  The UID is the one the class had before `executor` was added, so
+   *  earlier captures still read (with `executor` null, meaning `eval`). */
+  @SerialVersionUID(-4659177220836045888L)
+  final case class Case(suite: String, program: WProgram[PathValue], env: WEnv[PathValue], out: Set[PathValue], evalNanos: Long,
+                        executor: String = "eval")
+
+  private var sink: ObjectOutputStream = null
+  private def capture(c: Case): Unit = synchronized {
+    if sink == null then
+      sink = ObjectOutputStream(BufferedOutputStream(FileOutputStream(File(captureDir.get, s"cases-$pid.bin")), 1 << 20))
+    sink.writeObject(c)
+    sink.reset()                  // no back-references: each case reads on its own, memory stays flat
+  }
+  private def closeCapture(): Unit = synchronized { if sink != null then { sink.close(); sink = null } }
+
+  /** `s` under its contexts as a [[Case]] of `suite`, evaluated now with `eval` — the cases a test run
+   *  would capture, built outside one (CornerstoneFst.scala); `Left` is why it cannot be one */
+  def caseOf(suite: String, s: Space, pc: PathContext, sc: SpaceContext, rc: PartialFunction[RoutinePtr, Routine]): Either[String, Case] =
+    try
+      val t0 = System.nanoTime
+      val out = eval(s)(using pc, sc, rc)
+      val nanos = System.nanoTime - t0
+      val (p, env) = program(s, pc, sc, rc, out, Long.MaxValue)
+      Right(Case(suite, p, env, out.paths, nanos))
+    catch case k: Skip => Left(k.reason)
+
+  /** `cs` in the capture format [[readCases]] reads */
+  def writeCases(f: File, cs: IterableOnce[Case]): Unit =
+    val o = ObjectOutputStream(BufferedOutputStream(FileOutputStream(f), 1 << 20))
+    try cs.iterator.foreach { c => o.writeObject(c); o.reset() } finally o.close()
+
+  /** the cases one capture file holds, in the order they were recorded (a truncated tail is dropped) */
+  def readCases(f: File): Iterator[Case] =
+    val in =
+      try ObjectInputStream(BufferedInputStream(FileInputStream(f), 1 << 20))
+      catch case _: EOFException => return Iterator.empty   // a JVM that captured nothing
+    def next(): Option[Case] =
+      try Some(in.readObject().asInstanceOf[Case])
+      catch case _: EOFException | _: java.io.StreamCorruptedException | _: java.io.OptionalDataException =>
+        in.close()
+        None
+    Iterator.continually(next()).takeWhile(_.isDefined).map(_.get)
+
   // ---- the check ----------------------------------------------------------------------------------
 
   private final class Skip(val reason: String) extends Exception(reason, null, false, false)
 
-  private def check(s: Space, pc: PathContext, sc: SpaceContext, rc: PartialFunction[RoutinePtr, Routine], out: SpaceValue): Unit =
+  private def check(s: Space, pc: PathContext, sc: SpaceContext, rc: PartialFunction[RoutinePtr, Routine], out: SpaceValue,
+                    evalNanos: Long, executor: String): Unit =
     register
     val st = Stats.of(suite())
     val t0 = System.nanoTime
@@ -138,13 +212,14 @@ object WordsOracle:
       }
       if !fresh then throw Skip("repeat")
       st.note("checked")
-      squares(st, s, p, env, out, t0 + millis * 1000000L)
+      if captureDir.isDefined then capture(Case(suite(), p, env, out.paths, evalNanos, executor))
+      if dir.isDefined then squares(st, s, p, env, out, t0 + millis * 1000000L)
     catch case k: Skip => st.note("skip", k.reason)
     finally st.synchronized { st.nanos += System.nanoTime - t0 }
 
   /** the program as a `WProgram[PathValue]` with every routine it can reach, and its inputs */
   private def program(s: Space, pc: PathContext, sc: SpaceContext, rc: PartialFunction[RoutinePtr, Routine],
-                      out: SpaceValue): (WProgram[PathValue], WEnv[PathValue]) =
+                      out: SpaceValue, limit: Long = maxPaths): (WProgram[PathValue], WEnv[PathValue]) =
     val main = Symbols.fromSpace(s)
     val routines = mutable.LinkedHashMap.empty[RoutinePtr, WRoutine[PathValue]]
     val todo = mutable.Queue.from(calls(main))
@@ -161,7 +236,7 @@ object WordsOracle:
                    ms.iterator.map(m => m -> spaceOf(sc, m).getOrElse(throw Skip("unbound")).paths).toMap)
     val size = out.paths.size.toLong + env.spaces.valuesIterator.map(_.size.toLong).sum +
       (Iterator(main) ++ routines.valuesIterator.map(_.body)).map(WSpaces.words(_).size.toLong).sum
-    if size > maxPaths then throw Skip("large")
+    if size > limit then throw Skip("large")
     (WProgram(main, routines.toMap), env)
 
   private def calls(s: WSpace[PathValue]): Iterator[RoutinePtr] =

@@ -1,0 +1,14 @@
+# cornerstone aunt, target bytes->symbols(cstring) (symbols dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+§iter0.body(P"person"; S"§r2", S"family") = (P"person" x ((§tails∪0.q0(; (S"family"("70.61.72.65.6e.74.00") <| §tails∪0.q0(; (S"family"("63.68.69.6c.64.00") <| S"family"("63.68.69.6c.64.00" x P"person"))))) \ S"family"("63.68.69.6c.64.00" x P"person")) /\ S"family"("66.65.6d.61.6c.65.00")))
+
+§iter0.q0(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r3", §iter0.body(P"§acc0" x "00"; S"§r3", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b0", S"§r4", §iter0.q0(P"§acc0" x P"§b0"; S"§r4", S"family")))
+
+§tails∪0.q0(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r0", S"§r0") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r1", §tails∪0.q0(; S"§r1")))
+
+main = ("41.75.6e.74.00" x §iter0.q0(""; S"people", S"family"))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths

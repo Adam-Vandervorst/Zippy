@@ -24,6 +24,7 @@ constructor means what it means in `Space`, with "path item" read as "bit" or "b
 |---|---|---|---|
 | word `W` | `PathValue` (a list of strings) | `Bits`: one `BigInt`, binary `1 b1 … bn` | `Bytes`: a byte array |
 | reference backend | `Set[PathValue]` | `Set[Bits]`, i.e. a set of big ints | `Set[Bytes]`, i.e. a set of byte arrays |
+| C++ back-end ([FST.md](FST.md)) | an OpenFst automaton, symbol ranks as labels | the same, labels 1 and 2 | the same, labels 1…256 |
 | what `Iteration` binds `symbol` to | one symbol | one bit | one byte |
 | `Head(x)` | at most `\|x\|` paths | one of `{}`, `{0}`, `{1}`, `{0,1}` | at most 256 paths, i.e. a 256-bit mask |
 | canonical order (`Range`, `Fold`) | `String` order per item, prefix first | `0 < 1`, prefix first | unsigned bytes, prefix first |

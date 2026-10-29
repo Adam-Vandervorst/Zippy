@@ -1,0 +1,8 @@
+# cornerstone aunt, target symbols (symbols dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+main = ("Aunt" x S"people".iter(P"person", S"_", (P"person" x ((TailsUnion((S"family"("parent") <| TailsUnion((S"family"("child") <| S"family"("child" x P"person"))))) \ S"family"("child" x P"person")) /\ S"family"("female")))))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths

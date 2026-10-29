@@ -1,0 +1,7 @@
+# cornerstone temperature, target interned4 (bytes dialect)
+# a spatial range query: two prefix restrictions of a bit-coded world, unioned
+
+main = ((S"world" <| Literal("00.00.00.00.00.00.00.00", "00.00.00.00.00.00.00.01.00.00.00.00.00.00.00.00")) \/ (S"world" <| Literal("00.00.00.01.00.00.00.01")))
+
+# S"world": 16 paths
+# value: 9 paths

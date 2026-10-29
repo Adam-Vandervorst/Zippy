@@ -1,0 +1,35 @@
+# cornerstone datalog-sn, target fibonacci-unrolled (bits dialect)
+# semi-naive transitive closure: a self-recursive routine whose delta argument shrinks to empty
+
+sn_tc(; S"e", S"all", S"delta") = (S"all" \/ sn_tc(; S"e", (S"all" \/ (§iter0.q0.d0("ε"; S"delta", S"e") \ S"all")), (§iter0.q0.d0("ε"; S"delta", S"e") \ S"all")))
+
+§iter0.body(P"n"; S"nbs", S"e") = (P"n" x §tails∪0.q0.d0(; (S"e" <| S"nbs")))
+
+§iter0.q0.d0(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r12", §iter0.q0.d1(P"§acc0" x "0"; S"§r12", S"e")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r13", §iter0.q1.d1(P"§acc0" x "1"; S"§r13", S"e")))
+
+§iter0.q0.d1(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r14", §iter0.q0.d2(P"§acc0" x "0"; S"§r14", S"e")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r15", §iter0.q1.d2(P"§acc0" x "1"; S"§r15", S"e")))
+
+§iter0.q0.d2(P"§acc0"; S"§s1", S"e") = (S"§s1" <| Singleton("1")).iter(P"_", S"§r19", §iter0.q1.d3(P"§acc0" x "1"; S"§r19", S"e"))
+
+§iter0.q1.d1(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r16", §iter0.q0.d2(P"§acc0" x "0"; S"§r16", S"e")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r17", §iter0.body(P"§acc0" x "1"; S"§r17", S"e")))
+
+§iter0.q1.d2(P"§acc0"; S"§s1", S"e") = (S"§s1" <| Singleton("1")).iter(P"_", S"§r21", §iter0.body(P"§acc0" x "1"; S"§r21", S"e"))
+
+§iter0.q1.d3(P"§acc0"; S"§s1", S"e") = (S"§s1" <| Singleton("1")).iter(P"_", S"§r23", §iter0.body(P"§acc0" x "1"; S"§r23", S"e"))
+
+§tails∪0.q0.d0(; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r0", §tails∪0.q0.d1(; S"§r0")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r1", §tails∪0.q1.d1(; S"§r1")))
+
+§tails∪0.q0.d1(; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r2", §tails∪0.q0.d2(; S"§r2")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r3", §tails∪0.q1.d2(; S"§r3")))
+
+§tails∪0.q0.d2(; S"§s0") = (S"§s0" <| Singleton("1")).iter(P"_", S"§r7", §tails∪0.q1.d3(; S"§r7"))
+
+§tails∪0.q1.d1(; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r4", §tails∪0.q0.d2(; S"§r4")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r5", S"§r5"))
+
+§tails∪0.q1.d2(; S"§s0") = (S"§s0" <| Singleton("1")).iter(P"_", S"§r9", S"§r9")
+
+§tails∪0.q1.d3(; S"§s0") = (S"§s0" <| Singleton("1")).iter(P"_", S"§r11", S"§r11")
+
+main = sn_tc(; S"edges", S"edges", S"edges")
+
+# S"edges": 3 paths
+# value: 6 paths

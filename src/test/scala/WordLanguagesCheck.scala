@@ -6,47 +6,30 @@ import scala.concurrent.duration.Duration
 import Syntax.{*, given}
 import scala.language.implicitConversions
 
-/** Zippy_bits and Zippy_bytes (WordLanguages.scala), their codes (WordCodes.scala) and the seven
- *  translations (WordTranslate.scala).
- *
- *  The claim under test is the commuting square of every translation `t` with code `c`:
- *
- *      WEval.run(t.program(p), t.env(e))  ==  WEval.run(p, e).map(c.encode)
- *
- *  checked over the fuzzed corpus, over random programs native to each language (every constructor but
- *  `Call` and the grounded ones), and over hand-written programs for those two.  Underneath it: the
- *  word algebras against a list model, the code properties the translation relies on (homomorphism,
- *  prefix reflection, order preservation), and `WEval` against `eval` on Zippy_symbols. */
-class WordLanguagesCheck extends FunSuite:
-  override val munitTimeout = Duration(30, "min")
+/** Random words and programs of every word language: WordLanguagesCheck's and FstBackendCheck's. */
+object WordGen:
   import WSpace.*
-
-  private val symbols = Symbols.alphabet
-  private val bits = Bits.alphabet
-  private val bytes = Bytes.alphabet
-
-  private def sign(i: Int): Int = Integer.signum(i)
 
   // ---- random words ------------------------------------------------------------------------------
 
-  private val pool = Vector("a", "ab", "b", "c", "é", "z", "\uFFFD", "\uD834\uDD1E")   // é: 2 bytes, U+FFFD: 3, U+1D11E: a surrogate pair
-  private def symWord(r: Random): PathValue = PathValue(List.fill(r.nextInt(4))(pool(r.nextInt(pool.length))))
-  private def bitWord(r: Random): Bits = Bits.fromSeq(Vector.fill(r.nextInt(7))(r.nextBoolean()))
-  private val bytePool = Vector(0, 1, 2, 127, 128, 255)
-  private def byteWord(r: Random): Bytes = Bytes.fromInts(Vector.fill(r.nextInt(5))(bytePool(r.nextInt(bytePool.length))))
+  val pool = Vector("a", "ab", "b", "c", "é", "z", "\uFFFD", "\uD834\uDD1E")   // é: 2 bytes, U+FFFD: 3, U+1D11E: a surrogate pair
+  def symWord(r: Random): PathValue = PathValue(List.fill(r.nextInt(4))(pool(r.nextInt(pool.length))))
+  def bitWord(r: Random): Bits = Bits.fromSeq(Vector.fill(r.nextInt(7))(r.nextBoolean()))
+  val bytePool = Vector(0, 1, 2, 127, 128, 255)
+  def byteWord(r: Random): Bytes = Bytes.fromInts(Vector.fill(r.nextInt(5))(bytePool(r.nextInt(bytePool.length))))
 
   // words for random PROGRAMS draw from smaller alphabets, so that the spaces a program meets overlap
   // and its ∩ \ <| Unwrap results are not almost always empty (see `nonVacuous`)
-  private def symTerm(r: Random): PathValue =
+  def symTerm(r: Random): PathValue =
     if r.nextInt(10) == 0 then PathValue(Nil) else PathValue(List.fill(1 + r.nextInt(2))(pool(Vector(0, 4, 7)(r.nextInt(3)))))
-  private def bitTerm(r: Random): Bits = Bits.fromSeq(Vector.fill(r.nextInt(5))(r.nextBoolean()))
-  private def byteTerm(r: Random): Bytes = Bytes.fromInts(Vector.fill(r.nextInt(4))(Vector(0, 1, 255)(r.nextInt(3))))
+  def bitTerm(r: Random): Bits = Bits.fromSeq(Vector.fill(r.nextInt(5))(r.nextBoolean()))
+  def byteTerm(r: Random): Bytes = Bytes.fromInts(Vector.fill(r.nextInt(4))(Vector(0, 1, 255)(r.nextInt(3))))
 
   // ---- random programs ---------------------------------------------------------------------------
 
   /** a random program over words `W`.  Every constructor but `Call` and the grounded ones; `Fixpoint`
    *  bodies only shrink paths or meet them with a fixed space, so evaluation terminates. */
-  private def randProg[W](depth: Int, ms: Vector[String], ps: Vector[String], word: Random => W, r: Random): WSpace[W] =
+  def randProg[W](depth: Int, ms: Vector[String], ps: Vector[String], word: Random => W, r: Random): WSpace[W] =
     def lit(): WSpace[W] = Literal((0 to r.nextInt(4)).map(_ => word(r)).toSet)
     def wpath(): WPath[W] =
       if ps.nonEmpty && r.nextInt(3) == 0 then WPath.Deref(PathRef(ps(r.nextInt(ps.length))))
@@ -98,10 +81,77 @@ class WordLanguagesCheck extends FunSuite:
           Fixpoint(sub(), rec, step)
         case _ => leaf()
 
-  private def randEnv[W](p: WProgram[W], word: Random => W, r: Random): WEnv[W] =
+  def randEnv[W](p: WProgram[W], word: Random => W, r: Random): WEnv[W] =
     val (refs, ms) = WSpaces.free(p.main)
     WEnv(refs.iterator.map(pr => pr -> word(r)).toMap,
          ms.iterator.map(m => m -> (0 until 1 + r.nextInt(7)).map(_ => word(r)).toSet).toMap)
+
+  /** transitive closure three ways — a self-recursive routine in the `fixpoint` idiom (whose termination
+   *  is `eval`'s self-call short-cut), a `Fixpoint`, and a routine with a path parameter — plus folds
+   *  whose result depends on the visiting order, and grounded functions */
+  val handWritten: Vector[(String, WProgram[PathValue], WEnv[PathValue])] =
+    val E = S"E"; val last = S"last"
+    // join(X) = { x.z | x.y ∈ X, y.z ∈ E }
+    def join(x: Space): Space =
+      Space.Iteration(x, PathRef("x").known(1), SpaceMention("xr"),
+        Space.Iteration(S"xr", PathRef("y").known(1), SpaceMention("_"),
+          Space.Iteration(Space.Unwrap(E, P"y"), PathRef("z").known(1), SpaceMention("_"), Space.Singleton(P"x" x P"z"))))
+    val tc = Routine(R"tc", Vector(), Vector(SpaceMention("last"), SpaceMention("E")), last \/ R"tc"(last \/ join(last), E))
+    // everything reachable from n, with n passed along as a path parameter (routines are closed: E is passed too)
+    val reachFrom = Routine(R"reach", Vector(PathRef("n")), Vector(SpaceMention("seen"), SpaceMention("E")),
+      S"seen" \/ R"reach"(P"n", S"seen" \/ Space.Iteration(S"seen", PathRef("v").known(1), SpaceMention("_"), Space.Unwrap(E, P"v")), E))
+    val edges = SpaceValue(Set[PathValue]("a.b", "b.c", "c.d", "d.b", "é.a", "b.é"))
+    val env = Symbols.env(Map(PathRef("n") -> PathValue("a" :: Nil)), Map(SpaceMention("E") -> edges))
+    val walk = Routine(R"walk", Vector(), Vector(SpaceMention("m")),
+      Space.Iteration(S"m", PathRef("h").known(1), SpaceMention("r"), Space.Singleton(P"h") \/ R"walk"(S"r")))
+    val walkSpec = walk.copy(body = Space.Iteration(S"m", PathRef("h").known(1), SpaceMention("r"),
+      Space.Singleton(P"h") \/ Space.Iteration(S"r", PathRef("g").known(1), SpaceMention("_"), Space.Singleton(P"g"))))
+    val rev: PathValue => PathValue = pv => PathValue(pv.items.reverse)
+    val count: SpaceValue => PathValue = sv => PathValue(("n" + sv.paths.size % 8) :: Nil)   // stays inside the table
+    val names = SpaceValue(Set[PathValue]("n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7"))
+    Vector(
+      "tc (routine)" -> Symbols.program(R"tc"(E, E), Seq(tc)),
+      "tc (Fixpoint)" -> Symbols.program(Space.Fixpoint(E, SpaceMention("last"), join(last))),
+      "reach (path parameter)" -> Symbols.program(R"reach"(P"n", Space.Singleton(P"n"), E), Seq(reachFrom)),
+      "fold: acc.h, order-sensitive" -> Symbols.program(E.fold("start", "acc", "h", "rest", Space.Wrap(S"rest", P"acc"), P"acc" x P"h")),
+      "fold: h.acc, rest in the body" -> Symbols.program(E.fold("", "acc", "h", "rest", (S"rest" x Space.Singleton(P"acc")) \/ Space.Singleton(P"h"), P"h" x P"acc")),
+      "fold: shadowing acc by h" -> Symbols.program(E.fold("q", "h", "h", "_", Space.Singleton(P"h" x P"h"), P"h")),
+      "fold inside an iteration" -> Symbols.program(Space.Iteration(E, PathRef("k").known(1), SpaceMention("ks"),
+        S"ks".fold("k", "acc", "h", "_", Space.Singleton(P"acc" x P"k"), P"acc" x P"h"))),
+      "grounded: reverse every path" -> Symbols.program(Space.GroundedSS(E, sv => SpaceValue(sv.paths.map(rev)))),
+      "grounded: count, inside an iteration" -> Symbols.program(Space.Iteration(E, PathRef("k").known(1), SpaceMention("ks"),
+        Space.Singleton(Path.Concat(P"k", Path.GroundedSP(S"ks" \/ Space.Literal(names), count))))),
+      "tails: ∩ over heads, ∪ of tails, nested" -> Symbols.program(Space.TailsIntersection(Space.Composition(E, E)) \/ Space.TailsUnion(Space.TailsUnion(E x E))),
+      "range over a product" -> Symbols.program(Space.Range(E x E, 3, 9) \/ Space.Range(E, -2, 0)),
+      // a routine filed under a key that is not its name, as SpatialPipeline files a specialised `walk`
+      // under `walk$spec`: a `Call` resolves by the key, and the translation must keep it (the oracle
+      // run over SpatialPipelineCheck found the translator re-keying the table by name)
+      "routine key differs from its name" -> WProgram(Symbols.fromSpace(R"walk$$spec"(Space.Literal(edges)) \/ R"walk"(E)),
+        Map(R"walk$$spec" -> Symbols.fromRoutine(walkSpec), R"walk" -> Symbols.fromRoutine(walk))),
+    ).map((what, p) => (what, p, env))
+
+
+/** Zippy_bits and Zippy_bytes (WordLanguages.scala), their codes (WordCodes.scala) and the seven
+ *  translations (WordTranslate.scala).
+ *
+ *  The claim under test is the commuting square of every translation `t` with code `c`:
+ *
+ *      WEval.run(t.program(p), t.env(e))  ==  WEval.run(p, e).map(c.encode)
+ *
+ *  checked over the fuzzed corpus, over random programs native to each language (every constructor but
+ *  `Call` and the grounded ones), and over hand-written programs for those two.  Underneath it: the
+ *  word algebras against a list model, the code properties the translation relies on (homomorphism,
+ *  prefix reflection, order preservation), and `WEval` against `eval` on Zippy_symbols. */
+class WordLanguagesCheck extends FunSuite:
+  override val munitTimeout = Duration(30, "min")
+  import WSpace.*
+  import WordGen.*
+
+  private val symbols = Symbols.alphabet
+  private val bits = Bits.alphabet
+  private val bytes = Bytes.alphabet
+
+  private def sign(i: Int): Int = Integer.signum(i)
 
   // ---- the commuting square ----------------------------------------------------------------------
 
@@ -306,49 +356,6 @@ class WordLanguagesCheck extends FunSuite:
     nonVacuous("random programs")
   }
 
-  /** transitive closure three ways — a self-recursive routine in the `fixpoint` idiom (whose termination
-   *  is `eval`'s self-call short-cut), a `Fixpoint`, and a routine with a path parameter — plus folds
-   *  whose result depends on the visiting order, and grounded functions */
-  private val handWritten: Vector[(String, WProgram[PathValue], WEnv[PathValue])] =
-    val E = S"E"; val last = S"last"
-    // join(X) = { x.z | x.y ∈ X, y.z ∈ E }
-    def join(x: Space): Space =
-      Space.Iteration(x, PathRef("x").known(1), SpaceMention("xr"),
-        Space.Iteration(S"xr", PathRef("y").known(1), SpaceMention("_"),
-          Space.Iteration(Space.Unwrap(E, P"y"), PathRef("z").known(1), SpaceMention("_"), Space.Singleton(P"x" x P"z"))))
-    val tc = Routine(R"tc", Vector(), Vector(SpaceMention("last"), SpaceMention("E")), last \/ R"tc"(last \/ join(last), E))
-    // everything reachable from n, with n passed along as a path parameter (routines are closed: E is passed too)
-    val reachFrom = Routine(R"reach", Vector(PathRef("n")), Vector(SpaceMention("seen"), SpaceMention("E")),
-      S"seen" \/ R"reach"(P"n", S"seen" \/ Space.Iteration(S"seen", PathRef("v").known(1), SpaceMention("_"), Space.Unwrap(E, P"v")), E))
-    val edges = SpaceValue(Set[PathValue]("a.b", "b.c", "c.d", "d.b", "é.a", "b.é"))
-    val env = Symbols.env(Map(PathRef("n") -> PathValue("a" :: Nil)), Map(SpaceMention("E") -> edges))
-    val walk = Routine(R"walk", Vector(), Vector(SpaceMention("m")),
-      Space.Iteration(S"m", PathRef("h").known(1), SpaceMention("r"), Space.Singleton(P"h") \/ R"walk"(S"r")))
-    val walkSpec = walk.copy(body = Space.Iteration(S"m", PathRef("h").known(1), SpaceMention("r"),
-      Space.Singleton(P"h") \/ Space.Iteration(S"r", PathRef("g").known(1), SpaceMention("_"), Space.Singleton(P"g"))))
-    val rev: PathValue => PathValue = pv => PathValue(pv.items.reverse)
-    val count: SpaceValue => PathValue = sv => PathValue(("n" + sv.paths.size % 8) :: Nil)   // stays inside the table
-    val names = SpaceValue(Set[PathValue]("n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7"))
-    Vector(
-      "tc (routine)" -> Symbols.program(R"tc"(E, E), Seq(tc)),
-      "tc (Fixpoint)" -> Symbols.program(Space.Fixpoint(E, SpaceMention("last"), join(last))),
-      "reach (path parameter)" -> Symbols.program(R"reach"(P"n", Space.Singleton(P"n"), E), Seq(reachFrom)),
-      "fold: acc.h, order-sensitive" -> Symbols.program(E.fold("start", "acc", "h", "rest", Space.Wrap(S"rest", P"acc"), P"acc" x P"h")),
-      "fold: h.acc, rest in the body" -> Symbols.program(E.fold("", "acc", "h", "rest", (S"rest" x Space.Singleton(P"acc")) \/ Space.Singleton(P"h"), P"h" x P"acc")),
-      "fold: shadowing acc by h" -> Symbols.program(E.fold("q", "h", "h", "_", Space.Singleton(P"h" x P"h"), P"h")),
-      "fold inside an iteration" -> Symbols.program(Space.Iteration(E, PathRef("k").known(1), SpaceMention("ks"),
-        S"ks".fold("k", "acc", "h", "_", Space.Singleton(P"acc" x P"k"), P"acc" x P"h"))),
-      "grounded: reverse every path" -> Symbols.program(Space.GroundedSS(E, sv => SpaceValue(sv.paths.map(rev)))),
-      "grounded: count, inside an iteration" -> Symbols.program(Space.Iteration(E, PathRef("k").known(1), SpaceMention("ks"),
-        Space.Singleton(Path.Concat(P"k", Path.GroundedSP(S"ks" \/ Space.Literal(names), count))))),
-      "tails: ∩ over heads, ∪ of tails, nested" -> Symbols.program(Space.TailsIntersection(Space.Composition(E, E)) \/ Space.TailsUnion(Space.TailsUnion(E x E))),
-      "range over a product" -> Symbols.program(Space.Range(E x E, 3, 9) \/ Space.Range(E, -2, 0)),
-      // a routine filed under a key that is not its name, as SpatialPipeline files a specialised `walk`
-      // under `walk$spec`: a `Call` resolves by the key, and the translation must keep it (the oracle
-      // run over SpatialPipelineCheck found the translator re-keying the table by name)
-      "routine key differs from its name" -> WProgram(Symbols.fromSpace(R"walk$$spec"(Space.Literal(edges)) \/ R"walk"(E)),
-        Map(R"walk$$spec" -> Symbols.fromRoutine(walkSpec), R"walk" -> Symbols.fromRoutine(walk))),
-    ).map((what, p) => (what, p, env))
 
   test("the seven translations commute on routines, recursion, order-sensitive folds and grounded functions") {
     var n = 0

@@ -46,7 +46,7 @@ lazy val root = (project in file("."))
     // variables the `sbt` invocation was given unless they are passed through here.  Measured
     // (2026-09-04): `ZIPPY_REGENERATE=1 sbt 'testOnly morkl.EquivPipelineTest'` ran 21 minutes in
     // VERIFY mode and then reported 98 stale artifacts.
-    Test / envVars ++= Seq("ZIPPY_REGENERATE", "ZIPPY_ARTIFACT_SCRATCH", "ZIPPY_TOOLS", "Z3", "VAMPIRE", "EGGLOG", "LAKE")
+    Test / envVars ++= Seq("ZIPPY_REGENERATE", "ZIPPY_ARTIFACT_SCRATCH", "ZIPPY_TOOLS", "Z3", "VAMPIRE", "EGGLOG", "LAKE", "ZIPPY_FST", "CXX")
       .flatMap(k => sys.env.get(k).map(k -> _)).toMap,
     Test / javaOptions ++= Seq("-Xmx24G", "-Xss16M", "-Dfile.encoding=UTF-8"),
 

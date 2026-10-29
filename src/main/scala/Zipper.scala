@@ -365,4 +365,6 @@ def transpileZ(s: Space)(using pc: PathContext, ic: Map[SpaceMention, ITrie], rc
 def execZ(s: Space)(using pc: PathContext = PathContextMap(Map.empty),
                     ic: Map[SpaceMention, ITrie] = Map.empty,
                     rc: PartialFunction[RoutinePtr, Routine] = PartialFunction.empty): ITrie =
-  SpaceZipper.materialize(transpileZ(s))
+  // WordsOracle.scala: off unless `-Dzippy.words.*` is set; then a top-level execZ is observed as eval's is
+  if WordsOracle.enabled then WordsOracle.observedTrie(s, pc, ic, rc, "execZ")(SpaceZipper.materialize(transpileZ(s)))
+  else SpaceZipper.materialize(transpileZ(s))

@@ -1,0 +1,8 @@
+# cornerstone aunt, target interned4 (bytes dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+main = ("00.00.00.01" x S"people".iter(P"§b0", S"§r0", S"§r0".iter(P"§b1", S"§r1", S"§r1".iter(P"§b2", S"§r2", S"§r2".iter(P"§b3", S"_", (P"§b0" x P"§b1" x P"§b2" x P"§b3" x ((TailsUnion(TailsUnion(TailsUnion(TailsUnion((S"family"("00.00.00.0b") <| TailsUnion(TailsUnion(TailsUnion(TailsUnion((S"family"("00.00.00.08") <| S"family"("00.00.00.08" x P"§b0" x P"§b1" x P"§b2" x P"§b3"))))))))))) \ S"family"("00.00.00.08" x P"§b0" x P"§b1" x P"§b2" x P"§b3")) /\ S"family"("00.00.00.09"))))))))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths
