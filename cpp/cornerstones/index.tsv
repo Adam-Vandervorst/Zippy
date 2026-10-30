@@ -90,3 +90,16 @@ puzzle3-full	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-
 puzzle3-full	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	9107	391369	47	385	528	1982	19	6	0	12	6b730315a8ad2ee4391c
 puzzle3-full	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	1680	54082	47	49	192	813	19	6	0	12	fcef8b1697c79274d617
 puzzle3-full	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	26443	1595721	0	741	816	3254	18	5	0	12	0563aaff0d8d3e7712fa
+scc	symbols	symbols	01-symbols	142	4281	2	6	18	57	1	0	1	6	7e8a12fd1e0459c0358a
+scc	fibonacci	bits	02-fibonacci	729	22064	18	26	76	311	4	0	1	6	ed03530b35f5b46fb36a
+scc	fibonacci-unrolled	bits	03-fibonacci-unrolled	3371	101668	78	128	322	1357	4	0	1	6	32d0bdca302e8c6d0a82
+scc	cstring	bytes	04-cstring	439	13389	12	14	46	184	3	1	1	6	735f5181f4b137a609cd
+scc	cstring-unrolled	bytes	05-cstring-unrolled	1529	46194	36	56	148	593	3	1	1	6	6e2304940c49540f5e72
+scc	interned4	bytes	06-interned4	475	17509	2	21	33	120	1	0	1	6	f1becaa764c6c6da63f8
+scc	interned1	bytes	07-interned1	142	4281	2	6	18	57	1	0	1	6	7e8a12fd1e0459c0358a
+scc	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	729	22064	18	26	76	311	4	0	1	6	ed03530b35f5b46fb36a
+scc	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	729	22064	18	26	76	311	4	0	1	6	ed03530b35f5b46fb36a
+scc	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	729	22064	18	26	76	311	4	0	1	6	ed03530b35f5b46fb36a
+scc	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	2189	89915	12	98	130	471	3	1	1	6	65ab96c939fe57f8ee14
+scc	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	439	13389	12	14	46	184	3	1	1	6	735f5181f4b137a609cd
+scc	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	3757	212698	2	161	173	708	1	0	1	6	51445c2f4cf052b8a163

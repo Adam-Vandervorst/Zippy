@@ -1,0 +1,7 @@
+# cornerstone temperature, target bytes->bits(cstring) (bits dialect)
+# a spatial range query: two prefix restrictions of a bit-coded world, unioned
+
+main = ((S"world" <| Literal("00110000000000000011000000000000", "0011000000000000001100010000000000110000000000000011000000000000")) \/ (S"world" <| Literal("00110001000000000011000100000000")))
+
+# S"world": 16 paths
+# value: 9 paths

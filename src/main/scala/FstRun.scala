@@ -7,10 +7,12 @@ import scala.collection.mutable
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.Duration
 
-/** ==EVERY CAPTURED EVALUATION, ON THE C++ BACK-END, IN EVERY DIALECT==
+/** ==EVERY CAPTURED EVALUATION, ON A COMPILED BACK-END, IN EVERY DIALECT==
  *
  *  `runMain morkl.FstRun <capture dir> <work dir> [options]` replays the cases a test run captured
- *  (`-Dzippy.words.capture`, WordsOracle.scala) on the OpenFst back-end (FstBackend.scala).  Each case
+ *  (`-Dzippy.words.capture`, WordsOracle.scala) on a compiled back-end: the OpenFst one
+ *  (FstBackend.scala, `--backend fst`, the default) or the PathMap one (PathMapBackend.scala,
+ *  `--backend pm`, which runs the targets whose alphabet fits in a byte).  Each case
  *  runs as thirteen TARGETS: Zippy_symbols directly, and the twelve translations of WordsOracle's
  *  matrix — Fibonacci bits (recursive and unrolled), NUL-terminated and interned bytes, and the
  *  onward bits->bytes, bits->symbols, bytes->bits and bytes->symbols translations — each compared
@@ -20,6 +22,7 @@ import scala.concurrent.duration.Duration
  *  into batches of distinct programs, compile every batch, run every binary, decode and compare.
  *
  *  Options:
+ *    --backend fst|pm  the back-end (fst)
  *    --targets a,b,…   a subset of the targets (default: all)
  *    --suites REGEX    only cases recorded by matching suites
  *    --executors REGEX only cases recorded by matching executors (`eval`, `evalI`, `execZ`)
@@ -29,11 +32,11 @@ import scala.concurrent.duration.Duration
  *    --reps N          evaluations per job, best time reported (1)
  *    --jvm N           also time `eval` and `evalI` on each case, best of N (0: off)
  *    --runner ARGS     options passed to every runner (e.g. "--crosscheck", "--lib", "--millis 60000")
- *    --opt FLAG        the C++ optimization level of the generated code (-O2)
+ *    --opt FLAG        the optimization level of the generated code (-O2; `-On` is rustc's opt-level n)
  *    --keep x          keep each batch's source, data and binary
  *
  *  Output in the work directory: `results.tsv` (one row per job: suite, target, verdict, sizes and
- *  times), `summary.tsv` (verdict counts per suite and target), `batches.tsv` (per binary: programs,
+ *  times; the `cpp_*` columns are the compiled back-end's, whichever it is), `summary.tsv` (verdict counts per suite and target), `batches.tsv` (per binary: programs,
  *  jobs, code size, compile and run seconds) and `fail-<n>.txt` for the first failures of each
  *  target. */
 object FstRun:
@@ -44,12 +47,27 @@ object FstRun:
     "bits->bytes(fibonacci)", "bits->symbols(fibonacci)", "bytes->symbols(bits->bytes(fibonacci))",
     "bytes->bits(cstring)", "bytes->symbols(cstring)", "bytes->bits(interned4)")
 
+  /** a back-end FstRun drives: how a program is transpiled, the language of its batches, and where
+   *  their compiler is */
+  final case class Backend(name: String, transpile: [W] => (WProgram[W], WEnv[W], Labels[W]) => Transpiled[W],
+                           lang: Lang, locate: () => Either[String, Toolchain])
+  object Backend:
+    val fst: Backend = Backend("fst", [W] => (p: WProgram[W], e: WEnv[W], l: Labels[W]) => FstBackend.transpile(p, e, l),
+                               FstBackend.Cpp, () => FstBackend.Runtime.locate())
+    val pm: Backend = Backend("pm", [W] => (p: WProgram[W], e: WEnv[W], l: Labels[W]) => PathMapBackend.transpile(p, e, l),
+                              PathMapBackend.Rust, () => PathMapBackend.Runtime.locate())
+    def named(s: String): Backend = s match
+      case "fst" | "cpp" => fst
+      case "pm" | "rust" | "pathmap" => pm
+      case other => throw IllegalArgumentException(s"no back-end $other (fst, pm)")
+
   /** one job with what it must produce, and the program (in the target's dialect) it was transpiled from */
   final case class Planned[W](suite: String, executor: String, target: String, job: Job[W], want: Set[W], evalNanos: Long, caseNo: Long,
                               program: WProgram[W])
 
   /** the jobs of one case, or the verdicts of the targets that could not be built */
-  def plan(c: WordsOracle.Case, caseNo: Long, targets: Set[String], reps: Int, nextId: () => Long): (Vector[Planned[?]], Vector[(String, String)]) =
+  def plan(c: WordsOracle.Case, caseNo: Long, targets: Set[String], reps: Int, nextId: () => Long,
+           backend: Backend = Backend.fst): (Vector[Planned[?]], Vector[(String, String)]) =
     val jobs = Vector.newBuilder[Planned[?]]
     val refused = Vector.newBuilder[(String, String)]
     def attempt[A](target: String)(body: => A): Option[A] =
@@ -61,7 +79,7 @@ object FstRun:
         case t: Throwable => refused += target -> s"translate-error-${t.getClass.getSimpleName}"; None
     def add[W](target: String, p: WProgram[W], e: WEnv[W], want: Set[W], labels: Labels[W]): Unit =
       if targets(target) then
-        attempt(target)(transpile(p, e, labels)).foreach { t =>
+        attempt(target)(backend.transpile(p, e, labels)).foreach { t =>
           jobs += Planned(c.suite, Option(c.executor).getOrElse("eval"), target, Job(nextId(), t, e, labels, reps), want, c.evalNanos, caseNo, p)
         }
     /** a translation, and its value; `None` if it cannot be built */
@@ -138,7 +156,9 @@ object FstRun:
     val keep = opts.contains("--keep")
     val opt = opts.getOrElse("--opt", "-O2")
     val runnerOpts = opts.get("--runner").map(_.split(' ').filter(_.nonEmpty).toSeq).getOrElse(Nil)
-    val rt = FstBackend.Runtime.locate().fold(m => { System.err.println(m); sys.exit(2) }, identity)
+    val backend = Backend.named(opts.getOrElse("--backend", "fst"))
+    val tag = s"[${backend.name}]"
+    val rt = backend.locate().fold(m => { System.err.println(m); sys.exit(2) }, identity)
     work.mkdirs()
 
     val pool = Executors.newFixedThreadPool(parallel)
@@ -166,7 +186,7 @@ object FstRun:
       // plan: translate and transpile in parallel
       val planned = Await.result(Future.traverse(group.zipWithIndex) { (c, i) =>
         Future {
-          val (js, refused) = plan(c, base + i, targets, reps, () => ids.incrementAndGet())
+          val (js, refused) = plan(c, base + i, targets, reps, () => ids.incrementAndGet(), backend)
           refused.foreach((t, v) => summary(c.suite, t, v))
           js
         }
@@ -177,12 +197,12 @@ object FstRun:
       // batch: distinct programs per binary, jobs following their program
       val byCode = planned.groupBy(_.job.t.code).values.toVector.sortBy(-_.size)
       val batches = mutable.ArrayBuffer.empty[(FstBackend.Batch, Vector[Planned[?]])]
-      var cur = FstBackend.Batch(work, f"b$batchNo%05d"); var curJobs = Vector.newBuilder[Planned[?]]
+      var cur = FstBackend.Batch(work, f"b$batchNo%05d", backend.lang); var curJobs = Vector.newBuilder[Planned[?]]
       def close(): Unit =
         if cur.size > 0 then
           batches += cur -> curJobs.result()
           batchNo += 1
-          cur = FstBackend.Batch(work, f"b$batchNo%05d"); curJobs = Vector.newBuilder[Planned[?]]
+          cur = FstBackend.Batch(work, f"b$batchNo%05d", backend.lang); curJobs = Vector.newBuilder[Planned[?]]
       for js <- byCode do
         for j <- js do                     // a program with many or large jobs spans several binaries
           cur.add(j.job)
@@ -204,7 +224,7 @@ object FstRun:
               js.map(j => j.job.id -> Outcome.Failed(kind, "")).toMap
             case None =>
               val r = b.run(runnerOpts)
-              if !keep then { b.bin.delete(); b.cc.delete(); b.dat.delete() }
+              if !keep then { b.bin.delete(); b.src.delete(); b.dat.delete() }
               r
           val lines = js.map { j =>
             val o = got.get(j.job.id)
@@ -232,9 +252,9 @@ object FstRun:
       results.flush()
       summary.write(File(work, "summary.tsv"))
       val secs = (System.nanoTime - t0) / 1e9
-      println(f"[fst] $caseNo cases, ${ids.get} jobs, $batchNo batches, $secs%.0f s")
+      println(f"$tag $caseNo cases, ${ids.get} jobs, $batchNo batches, $secs%.0f s")
       for (t, vs) <- summary.byTarget.toVector.sortBy(_._1) do
-        println(s"[fst]   $t: ${vs.toVector.sortBy(-_._2).map((v, n) => s"$v=$n").mkString(" ")}")
+        println(s"$tag   $t: ${vs.toVector.sortBy(-_._2).map((v, n) => s"$v=$n").mkString(" ")}")
     finally
       results.close()
       batchLog.close()

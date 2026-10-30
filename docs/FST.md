@@ -14,7 +14,7 @@ replaces the trie with a finite-state automaton.
 | [`cpp/zippy_fst.cc`](../cpp/zippy_fst.cc) | the store and its memoised operations, OpenFst's algorithms as a second implementation, the batch runner |
 | [`cpp/CMakeLists.txt`](../cpp/CMakeLists.txt) | builds `libzippy_fst`, with OpenFst (and the Abseil it fetches) as a sub-project |
 | [`src/main/scala/FstBackend.scala`](../src/main/scala/FstBackend.scala) | the compiler (optimized operation graph to C++), the dialects' labels, batches (compile, run, decode) |
-| [`src/main/scala/FstRun.scala`](../src/main/scala/FstRun.scala) | replays a captured test run on the back-end, in thirteen targets |
+| [`src/main/scala/FstRun.scala`](../src/main/scala/FstRun.scala) | replays a captured test run on the back-end, in thirteen targets (`--backend pm` replays it on the Rust back-end, [docs/PATHMAP.md](PATHMAP.md)) |
 | [`src/test/scala/FstBackendCheck.scala`](../src/test/scala/FstBackendCheck.scala) | native programs of each dialect, routines, and the two implementations against each other |
 | [`src/test/scala/CornerstoneFst.scala`](../src/test/scala/CornerstoneFst.scala) | the seven cornerstones' C++ in every target, and their cases at larger sizes for timing (§6.3) |
 | [`cpp/cornerstones/`](../cpp/cornerstones/README.md) | that C++, one standalone file per stone and target, with its program and inputs |

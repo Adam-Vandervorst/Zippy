@@ -1,0 +1,11 @@
+# cornerstone scc, target symbols (symbols dialect)
+# strongly connected components by forward-backward reachability: split the nodes around a pivot and recurse on the three rest sets
+
+reachable(; S"edges", S"nodemask", S"reach") = (S"reach" \/ reachable(; S"edges", S"nodemask", ((S"reach" \/ TailsUnion((S"edges" <| (S"reach" /\ S"nodemask")))) /\ S"nodemask")))
+
+scc(; S"fwd", S"bwd", S"nodes") = Range(S"nodes", 1, 2).iter(P"v", S"_", ((((P"v" x ((reachable(; S"fwd", S"nodes", Singleton(P"v")) /\ reachable(; S"bwd", S"nodes", Singleton(P"v"))) \ Singleton(P"v"))) \/ scc(; S"fwd", S"bwd", (reachable(; S"fwd", S"nodes", Singleton(P"v")) \ reachable(; S"bwd", S"nodes", Singleton(P"v"))))) \/ scc(; S"fwd", S"bwd", (reachable(; S"bwd", S"nodes", Singleton(P"v")) \ reachable(; S"fwd", S"nodes", Singleton(P"v"))))) \/ scc(; S"fwd", S"bwd", ((S"nodes" \ reachable(; S"fwd", S"nodes", Singleton(P"v"))) \ reachable(; S"bwd", S"nodes", Singleton(P"v"))))))
+
+main = scc(; S"g"("edge"), S"g"("edge").iter(P"x", S"r", S"r".iter(P"y", S"_", Singleton(P"y" x P"x"))), (S"g"("edge").iter(P"fwd", S"_1", Singleton(P"fwd")) \/ S"g"("edge").iter(P"x", S"r", S"r".iter(P"y", S"_", Singleton(P"y" x P"x"))).iter(P"bwd", S"_2", Singleton(P"bwd"))))
+
+# S"g": 12 paths
+# value: 6 paths

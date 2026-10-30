@@ -1,0 +1,89 @@
+# cornerstone gol, target symbols: the optimized operation graph of each compiled routine
+== #main(field)
+Routine[#main](): space
+0 ExtractSpaceMention[field](): space
+1 Constant[Cell](): path
+2 Unwrap[]((0,0), (0,1)): space
+3 Iteration[x]((0,2)): space
+  0 ExtractPathRef[x](): path
+  1 ExtractSpaceMention[ys](): space
+  2 Iteration[y]((1,1)): space
+    0 ExtractPathRef[y](): path
+    1 ExtractSpaceMention[_](): space
+    2 Call[neigh]((1,0), (2,0)): space
+    3 Intersection[]((2,2), (0,2)): space
+    4 Range[2,3]((2,3)): space
+    5 Concat[]((1,0), (2,0)): path
+    6 Iteration[_]((2,4)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Singleton[]((2,5)): space
+    7 Range[3,4]((2,3)): space
+    8 Iteration[_]((2,7)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Singleton[]((2,5)): space
+    9 Subtraction[]((2,6), (2,8)): space
+4 Iteration[x]((0,2)): space
+  0 ExtractPathRef[x](): path
+  1 ExtractSpaceMention[ys](): space
+  2 Iteration[y]((1,1)): space
+    0 ExtractPathRef[y](): path
+    1 ExtractSpaceMention[_](): space
+    2 Call[neigh]((1,0), (2,0)): space
+5 Iteration[x]((0,4)): space
+  0 ExtractPathRef[x](): path
+  1 ExtractSpaceMention[ys](): space
+  2 Iteration[y]((1,1)): space
+    0 ExtractPathRef[y](): path
+    1 ExtractSpaceMention[_](): space
+    2 Call[neigh]((1,0), (2,0)): space
+    3 Intersection[]((2,2), (0,2)): space
+    4 Range[3,4]((2,3)): space
+    5 Concat[]((1,0), (2,0)): path
+    6 Iteration[_]((2,4)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Singleton[]((2,5)): space
+    7 Range[4,5]((2,3)): space
+    8 Iteration[_]((2,7)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Singleton[]((2,5)): space
+    9 Subtraction[]((2,6), (2,8)): space
+6 Union[]((0,3), (0,5)): space
+7 Wrap[]((0,6), (0,1)): space
+== neigh(x, y)
+Routine[neigh](): space
+0 ExtractPathRef[x](): path
+1 ExtractPathRef[y](): path
+2 Literal[lit#2](): space
+3 Unwrap[]((0,2), (0,0)): space
+4 Unwrap[]((0,2), (0,1)): space
+5 Composition[]((0,3), (0,4)): space
+6 Literal[lit#3](): space
+7 Unwrap[]((0,6), (0,1)): space
+8 Composition[]((0,3), (0,7)): space
+9 Union[]((0,5), (0,8)): space
+10 Literal[lit#4](): space
+11 Unwrap[]((0,10), (0,1)): space
+12 Composition[]((0,3), (0,11)): space
+13 Union[]((0,9), (0,12)): space
+14 Unwrap[]((0,6), (0,0)): space
+15 Composition[]((0,14), (0,4)): space
+16 Union[]((0,13), (0,15)): space
+17 Composition[]((0,14), (0,7)): space
+18 Union[]((0,16), (0,17)): space
+19 Composition[]((0,14), (0,11)): space
+20 Union[]((0,18), (0,19)): space
+21 Unwrap[]((0,10), (0,0)): space
+22 Composition[]((0,21), (0,4)): space
+23 Union[]((0,20), (0,22)): space
+24 Composition[]((0,21), (0,7)): space
+25 Union[]((0,23), (0,24)): space
+26 Composition[]((0,21), (0,11)): space
+27 Union[]((0,25), (0,26)): space
+28 Singleton[]((0,0)): space
+29 Singleton[]((0,1)): space
+30 Composition[]((0,28), (0,29)): space
+31 Subtraction[]((0,27), (0,30)): space

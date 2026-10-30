@@ -1,0 +1,18 @@
+# cornerstone aunt, target bits->bytes(fibonacci) (bytes dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+§iter0.body(P"person"; S"§r4", S"family") = (P"person" x ((§tails∪0.q0(; (S"family"("01.00.01.01") <| §tails∪0.q0(; (S"family"("01.00.00.00.01.01") <| S"family"("01.00.00.00.01.01" x P"person"))))) \ S"family"("01.00.00.00.01.01" x P"person")) /\ S"family"("01.00.00.01.01")))
+
+§iter0.q0(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r5", §iter0.q0(P"§acc0" x "00"; S"§r5", S"family")) \/ (S"§s1" <| Singleton("01")).iter(P"_", S"§r6", §iter0.q1(P"§acc0" x "01"; S"§r6", S"family")))
+
+§iter0.q1(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r7", §iter0.q0(P"§acc0" x "00"; S"§r7", S"family")) \/ (S"§s1" <| Singleton("01")).iter(P"_", S"§r8", §iter0.body(P"§acc0" x "01"; S"§r8", S"family")))
+
+§tails∪0.q0(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r0", §tails∪0.q0(; S"§r0")) \/ (S"§s0" <| Singleton("01")).iter(P"_", S"§r1", §tails∪0.q1(; S"§r1")))
+
+§tails∪0.q1(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r2", §tails∪0.q0(; S"§r2")) \/ (S"§s0" <| Singleton("01")).iter(P"_", S"§r3", S"§r3"))
+
+main = ("00.00.00.00.01.01" x §iter0.q0("ε"; S"people", S"family"))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths

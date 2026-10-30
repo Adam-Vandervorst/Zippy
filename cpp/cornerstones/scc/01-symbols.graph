@@ -1,0 +1,61 @@
+# cornerstone scc, target symbols: the optimized operation graph of each compiled routine
+== #main(g)
+Routine[#main](): space
+0 ExtractSpaceMention[g](): space
+1 Constant[edge](): path
+2 Unwrap[]((0,0), (0,1)): space
+3 Iteration[x]((0,2)): space
+  0 ExtractPathRef[x](): path
+  1 ExtractSpaceMention[r](): space
+  2 Iteration[y]((1,1)): space
+    0 ExtractPathRef[y](): path
+    1 ExtractSpaceMention[_](): space
+    2 Concat[]((2,0), (1,0)): path
+    3 Singleton[]((2,2)): space
+4 Iteration[fwd]((0,2)): space
+  0 ExtractPathRef[fwd](): path
+  1 ExtractSpaceMention[_1](): space
+  2 Singleton[]((1,0)): space
+5 Iteration[bwd]((0,3)): space
+  0 ExtractPathRef[bwd](): path
+  1 ExtractSpaceMention[_2](): space
+  2 Singleton[]((1,0)): space
+6 Union[]((0,4), (0,5)): space
+7 Call[scc]((0,2), (0,3), (0,6)): space
+== scc(fwd, bwd, nodes)
+Routine[scc](): space
+0 ExtractSpaceMention[fwd](): space
+1 ExtractSpaceMention[bwd](): space
+2 ExtractSpaceMention[nodes](): space
+3 Range[1,2]((0,2)): space
+4 Iteration[v]((0,3)): space
+  0 ExtractPathRef[v](): path
+  1 ExtractSpaceMention[_](): space
+  2 Singleton[]((1,0)): space
+  3 Call[reachable]((0,0), (0,2), (1,2)): space
+  4 Call[reachable]((0,1), (0,2), (1,2)): space
+  5 Intersection[]((1,3), (1,4)): space
+  6 Subtraction[]((1,5), (1,2)): space
+  7 Wrap[]((1,6), (1,0)): space
+  8 Subtraction[]((1,3), (1,4)): space
+  9 Call[scc]((0,0), (0,1), (1,8)): space
+  10 Union[]((1,7), (1,9)): space
+  11 Subtraction[]((1,4), (1,3)): space
+  12 Call[scc]((0,0), (0,1), (1,11)): space
+  13 Union[]((1,10), (1,12)): space
+  14 Subtraction[]((0,2), (1,3)): space
+  15 Subtraction[]((1,14), (1,4)): space
+  16 Call[scc]((0,0), (0,1), (1,15)): space
+  17 Union[]((1,13), (1,16)): space
+== reachable(edges, nodemask, reach)
+Routine[reachable](): space
+0 ExtractSpaceMention[edges](): space
+1 ExtractSpaceMention[nodemask](): space
+2 ExtractSpaceMention[reach](): space
+3 Fixpoint[reach]((0,2)): space
+  0 ExtractSpaceMention[reach](): space
+  1 Intersection[]((1,0), (0,1)): space
+  2 Restriction[]((0,0), (1,1)): space
+  3 TailsUnion[]((1,2)): space
+  4 Union[]((1,0), (1,3)): space
+  5 Intersection[]((1,4), (0,1)): space

@@ -1,0 +1,11 @@
+# cornerstone gol, target interned1 (bytes dialect)
+# one Game of Life step: `nextStep` over a live field, counting neighbours through `neigh` with Range
+
+neigh(P"x", P"y"; ) = ((((((((((Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"x") x Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"y")) \/ (Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"x") x Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"y"))) \/ (Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"x") x Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"y"))) \/ (Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"x") x Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"y"))) \/ (Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"x") x Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"y"))) \/ (Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"x") x Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"y"))) \/ (Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"x") x Literal("00.01", "02.00", "03.02", "04.03", "05.04", "06.05")(P"y"))) \/ (Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"x") x Literal("00.00", "01.01", "02.02", "03.03", "04.04", "05.05", "06.06")(P"y"))) \/ (Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"x") x Literal("00.02", "01.00", "02.03", "03.04", "04.05", "05.06")(P"y"))) \ (Singleton(P"x") x Singleton(P"y")))
+
+nextStep(; S"field") = ("07" x (S"field"("07").iter(P"x", S"ys", S"ys".iter(P"y", S"_", (Range((neigh(P"x", P"y"; ) /\ S"field"("07")), 2, 3).iter(P"_", S"_", Singleton(P"x" x P"y")) \ Range((neigh(P"x", P"y"; ) /\ S"field"("07")), 3, 4).iter(P"_", S"_", Singleton(P"x" x P"y"))))) \/ S"field"("07").iter(P"x", S"ys", S"ys".iter(P"y", S"_", neigh(P"x", P"y"; ))).iter(P"x", S"ys", S"ys".iter(P"y", S"_", (Range((neigh(P"x", P"y"; ) /\ S"field"("07")), 3, 4).iter(P"_", S"_", Singleton(P"x" x P"y")) \ Range((neigh(P"x", P"y"; ) /\ S"field"("07")), 4, 5).iter(P"_", S"_", Singleton(P"x" x P"y")))))))
+
+main = nextStep(; S"field")
+
+# S"field": 3 paths
+# value: 3 paths

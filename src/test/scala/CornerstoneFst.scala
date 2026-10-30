@@ -6,20 +6,21 @@ import morkl.Syntax.{*, given}
 import scala.collection.mutable
 import scala.language.implicitConversions
 
-/** ==THE SEVEN CORNERSTONES ON THE C++ BACK-END==
+/** ==THE CORNERSTONES ON THE COMPILED BACK-ENDS==
  *
- *  `Test/runMain morkl.CornerstoneFst <out dir>` writes
+ *  `Test/runMain morkl.CornerstoneFst <out dir> [seconds] [--backend fst|pm]` writes
  *
- *    - `<out>/code/<stone>/NN-<target>.{zippy,graph,cc,dat}`: each of EquivPipelineTest's seven
- *      cornerstones, exactly as the pipeline runs it, in each of FstRun's thirteen targets — the program
- *      in that target's dialect, the optimized operation graph it is compiled from, the C++ (one
- *      standalone translation unit, `main` included) and the inputs it reads — plus
- *      `<out>/code/index.tsv` (one row per file: sizes, loops, materializations);
+ *    - `<out>/code/<stone>/NN-<target>.{zippy,graph,cc|rs,dat}`: each of EquivPipelineTest's seven
+ *      cornerstones, exactly as the pipeline runs it, and MORKL's scc, in each of FstRun's thirteen
+ *      targets — the program in that target's dialect, the optimized operation graph it is compiled
+ *      from, the C++ or Rust (one standalone translation unit or crate, `main` included) and the inputs
+ *      it reads — plus `<out>/code/index.tsv` (one row per file: sizes, loops, materializations);
  *    - `<out>/capture/cases-cornerstones.bin`: each stone at the pipeline's size and at larger sizes, as
  *      `WordsOracle.Case`s whose suite is `<stone>/<size>`, for `FstRun` to time on every executor.
  *
- *  The programs are EquivPipelineTest's (and CornerstoneTypes'); the larger sizes keep each program
- *  and grow its inputs, so most of them share the instance's C++. */
+ *  The programs are EquivPipelineTest's (and CornerstoneTypes'), and scc is MORKL.scala's with a
+ *  deterministic pivot (see [[sccLeast]]); the larger sizes keep each program and grow its inputs, so
+ *  most of them share the instance's code. */
 object CornerstoneFst:
   import Space.*
 
@@ -33,7 +34,8 @@ object CornerstoneFst:
     "puzzle15" -> "one BFS expansion of the 15-puzzle: n-ary iterations, `superpose`/`collapse` routines",
     "temperature" -> "a spatial range query: two prefix restrictions of a bit-coded world, unioned",
     "nqueens" -> "all n-queens placements: k nested iterations calling `aoe` (the attacked squares)",
-    "puzzle3-full" -> "the 2x2 sliding puzzle's reachable space: an unbounded Fixpoint of union and one expansion")
+    "puzzle3-full" -> "the 2x2 sliding puzzle's reachable space: an unbounded Fixpoint of union and one expansion",
+    "scc" -> "strongly connected components by forward-backward reachability: split the nodes around a pivot and recurse on the three rest sets")
 
   // ---- the stones -----------------------------------------------------------------------------------
 
@@ -85,6 +87,39 @@ object CornerstoneFst:
       seen ++= next; cur = next
     cur
 
+  /** MORKL.scala's `scc` (forward-backward reachability, the `scc` test of class Routines) with the
+   *  least remaining node as its pivot — `Range(nodes, 1, 2)` — where the test `sample`s one at random:
+   *  a grounded function, which neither compiled back-end runs, and whose pick depends on a JVM hash
+   *  set's order.  Each component of two or more nodes is listed under its least node, as `v.w` for
+   *  every other member `w`.  `reachable` is the test's: a union-saturating self-call, which `lower`
+   *  turns into a Fixpoint; `scc` stays a recursive routine. */
+  val sccLeast: Routine = R"scc"(S"fwd", S"bwd", S"nodes") :=
+    Space.Range(S"nodes", 1, 2).iter(P"v", S"_", {
+      val pred: Space = R"reachable"(S"fwd", S"nodes", sP"v")
+      val desc: Space = R"reachable"(S"bwd", S"nodes", sP"v")
+      (P"v" x ((pred /\ desc) \ sP"v")) \/
+        R"scc"(S"fwd", S"bwd", pred \ desc) \/
+        R"scc"(S"fwd", S"bwd", desc \ pred) \/
+        R"scc"(S"fwd", S"bwd", (S"nodes" \ pred) \ desc)
+    })
+  /** the test's call: the edges, their transpose and every node, from one `edge.<from>.<to>` space */
+  def scc(size: String, edges: Iterable[(String, String)]): Stone =
+    val g = S"g"
+    val transpose = g("edge").iter(P"x", S"r", S"r".iter(P"y", S"_", Singleton(P"y" x P"x")))
+    val nodes = g("edge").iter(P"fwd", S"_1", sP"fwd") \/ transpose.iter(P"bwd", S"_2", sP"bwd")
+    Stone("scc", size, R"scc"(g("edge"), transpose, nodes),
+          ctx("g" -> SpaceValue(edges.map((a, b) => PathValue(List("edge", a, b))).toSet)), Syntax.mod(sccLeast, Routines.reachable_routine))
+  /** the test's graph g3: {a}, {b}, {c}, {d}, {x, y, z} and the 5-cycle {s, t, u, v, w} */
+  val g3: Vector[(String, String)] = Vector("a" -> "b", "a" -> "d", "d" -> "c", "x" -> "y", "y" -> "x", "x" -> "z", "z" -> "y",
+    "s" -> "t", "t" -> "u", "u" -> "v", "v" -> "w", "w" -> "s")
+  /** `k` cycles of `n` nodes, each cycle's first node pointing into the next cycle */
+  def cycles(k: Int, n: Int): Vector[(String, String)] =
+    (for c <- 0 until k; i <- 0 until n yield (s"c${c}n$i", s"c${c}n${(i + 1) % n}")).toVector ++
+      (for c <- 0 until k - 1 yield (s"c${c}n0", s"c${c + 1}n${n / 2}"))
+  def randomGraph(n: Int, m: Int, seed: Int): Vector[(String, String)] =
+    val r = scala.util.Random(seed)
+    Vector.fill(m)((s"n${r.nextInt(n)}", s"n${r.nextInt(n)}")).distinct
+
   /** `cells` cells of a `bits`-bit world, the first and last quarter of it queried */
   def temperature(size: String, bits: Int, seed: Int): Stone =
     val rr = scala.util.Random(seed)
@@ -116,7 +151,8 @@ object CornerstoneFst:
     puzzle15("pipeline", Set(fifteen.initial)),
     temperature("pipeline", 4, 12),
     { val s = nqueens(4); s.copy(size = "pipeline") },
-    { val s = puzzleFull(2, 2); s.copy(size = "pipeline") })
+    { val s = puzzleFull(2, 2); s.copy(size = "pipeline") },
+    scc("g3", g3))
 
   /** the same programs on larger inputs (each built only when asked for) */
   def larger: Vector[() => Stone] = Vector(
@@ -137,7 +173,10 @@ object CornerstoneFst:
     () => nqueens(6),
     () => nqueens(8),
     () => puzzleFull(2, 3),
-    () => puzzleFull(2, 4))
+    () => puzzleFull(2, 4),
+    () => scc("cycles 8x8", cycles(8, 8)),
+    () => scc("random 64/128", randomGraph(64, 128, 7)),
+    () => scc("random 256/384", randomGraph(256, 384, 8)))
 
   // ---- output -----------------------------------------------------------------------------------------
 
@@ -163,8 +202,9 @@ object CornerstoneFst:
     Option(box.get).getOrElse(Left(s"eval took over $seconds s"))
 
   /** the files of one stone's instance in every target, and their index rows */
-  def dump(c: WordsOracle.Case, name: String, dir: File, ids: () => Long): Vector[String] =
-    val (planned, refused) = FstRun.plan(c, 0, FstRun.allTargets.toSet, 1, ids)
+  def dump(c: WordsOracle.Case, name: String, dir: File, ids: () => Long, backend: FstRun.Backend = FstRun.Backend.fst): Vector[String] =
+    val rust = backend.lang == PathMapBackend.Rust
+    val (planned, refused) = FstRun.plan(c, 0, FstRun.allTargets.toSet, 1, ids, backend)
     val rows = planned.sortBy(j => FstRun.allTargets.indexOf(j.target)).map { j =>
       val sl = slug(j.target)
       val t = j.job.t
@@ -181,7 +221,7 @@ object CornerstoneFst:
       zippy ++= s"# value: ${j.want.size} paths\n"
       write(File(dir, s"$sl.zippy"), zippy.toString)
 
-      val b = FstBackend.Batch(dir, sl)
+      val b = FstBackend.Batch(dir, sl, backend.lang)
       b.add(j.job)
       b.write()
       def few(n: Int) = s"$n paths"
@@ -194,15 +234,22 @@ object CornerstoneFst:
       for (r, i) <- t.refs.zipWithIndex do header ++= s"//   R[$i] = P\"${r.s}\"\n"
       for (m, i) <- t.mentions.zipWithIndex do header ++= s"//   M[$i] = S\"${m.s}\", ${few(env.spaces(m).size)}\n"
       header ++= s"// value: ${j.want.size} paths\n"
-      header ++= s"// build: c++ -std=c++17 -O2 -I<repo>/cpp $sl.cc -L$$ZIPPY_FST -lzippy_fst -Wl,-rpath,$$ZIPPY_FST -o $sl\n"
-      header ++= s"// run:   ./$sl $sl.dat [--crosscheck | --lib | --no-memo | --counts]\n\n"
-      val src = Files.readString(b.cc.toPath)
-      write(b.cc, header.toString + src)
+      if rust then
+        header ++= s"// build: rustc --edition 2024 -C opt-level=2 -C target-cpu=native --extern zippy_pm=$$ZIPPY_PM/libzippy_pm.rlib " +
+          s"-L dependency=$$ZIPPY_PM/deps $sl.rs -o $sl\n"
+        header ++= s"// run:   ./$sl $sl.dat [--no-memo | --counts | --check]\n\n"
+      else
+        header ++= s"// build: c++ -std=c++17 -O2 -I<repo>/cpp $sl.cc -L$$ZIPPY_FST -lzippy_fst -Wl,-rpath,$$ZIPPY_FST -o $sl\n"
+        header ++= s"// run:   ./$sl $sl.dat [--crosscheck | --lib | --no-memo | --counts]\n\n"
+      val src = Files.readString(b.src.toPath)
+      write(b.src, header.toString + src)
       write(File(dir, s"$sl.graph"), s"# cornerstone $name, target ${j.target}: the optimized operation graph of each compiled routine\n${t.graph}")
       val code = t.code
       def count(re: String) = re.r.findAllMatchIn(code).size
-      Seq(name, j.target, dialect, sl, code.linesIterator.size, code.length,
-          count("(?m)^static zf::S r\\d+s?\\(.*\\{$"), count("for \\("), count("zf::mat\\(|\\.done\\(\\)|st\\.(unwrap|range)\\("),
+      val (fns, loops, mats) =
+        if rust then (count("(?m)^fn r\\d+s?\\("), count("for \\(|loop \\{"), count("(?m)^ *let s\\d+ = "))
+        else (count("(?m)^static zf::S r\\d+s?\\(.*\\{$"), count("for \\("), count("zf::mat\\(|\\.done\\(\\)|st\\.(unwrap|range)\\("))
+      Seq(name, j.target, dialect, sl, code.linesIterator.size, code.length, fns, loops, mats,
           t.graph.linesIterator.count(l => !l.startsWith("==")), t.consts.size, t.lits.size, t.mentions.size, j.want.size, t.key).mkString("\t")
     }
     rows ++ refused.map((t, v) => s"$name\t$t\t\t\t\t\t\t\t\t\t\t\t\trefused: $v")
@@ -210,7 +257,8 @@ object CornerstoneFst:
   def main(args: Array[String]): Unit =
     FstBackend.keepGraphs = true
     val out = File(args(0))
-    val seconds = args.lift(1).map(_.toInt).getOrElse(120)
+    val seconds = args.lift(1).flatMap(_.toIntOption).getOrElse(120)
+    val backend = FstRun.Backend.named(args.sliding(2).collectFirst { case Array("--backend", b) => b }.getOrElse("fst"))
     val ids = java.util.concurrent.atomic.AtomicLong(0)
     val cases = mutable.ArrayBuffer.empty[WordsOracle.Case]
     val index = mutable.ArrayBuffer("stone\ttarget\tdialect\tfile\tlines\tbytes\troutine_fns\tloops\tmaterializations\tgraph_nodes\tconsts\tliterals\tmentions\tvalue_paths\tkey")
@@ -220,7 +268,7 @@ object CornerstoneFst:
         case Right(c) =>
           println(f"[cornerstones] ${s.name}/${s.size}: ${c.out.size} paths, eval ${c.evalNanos / 1e6}%.2f ms")
           cases += c
-          index ++= dump(c, s.name, File(out, s"code/${s.name}"), () => ids.incrementAndGet())
+          index ++= dump(c, s.name, File(out, s"code/${s.name}"), () => ids.incrementAndGet(), backend)
     write(File(out, "code/index.tsv"), index.mkString("", "\n", "\n"))
     for mk <- larger do
       val s = try Right(mk()) catch case e: Throwable => Left(e.toString)

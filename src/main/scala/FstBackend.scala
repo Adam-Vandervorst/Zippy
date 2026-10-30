@@ -46,21 +46,26 @@ object FstBackend:
   /** a dialect's labels: positive ints whose order is the alphabet's item order */
   trait Labels[W]:
     def dialect: String
+    /** how many labels there are: they are 1..size */
+    def size: Int
     def encode(w: W): Array[Int]
     def decode(ls: Array[Int]): W
 
   object Labels:
     val bits: Labels[Bits] = new Labels[Bits]:
       def dialect = "bits"
+      def size = 2
       def encode(w: Bits) = w.toSeq.iterator.map(b => if b then 2 else 1).toArray
       def decode(ls: Array[Int]) = Bits.fromSeq(ls.iterator.map(_ == 2))
     val bytes: Labels[Bytes] = new Labels[Bytes]:
       def dialect = "bytes"
+      def size = 256
       def encode(w: Bytes) = Array.tabulate(w.length)(w(_) + 1)
       def decode(ls: Array[Int]) = Bytes.fromInts(ls.iterator.map(_ - 1))
     /** a symbol's rank in `table` (sorted, so rank order is `String` order), plus one */
     def symbols(table: SymbolTable): Labels[PathValue] = new Labels[PathValue]:
       def dialect = "symbols"
+      def size = table.size
       def encode(w: PathValue) = w.items.iterator.map(table.rank(_) + 1).toArray
       def decode(ls: Array[Int]) = PathValue(ls.iterator.map(l => table.symbol(l - 1)).toList)
     def symbolsFor(p: WProgram[PathValue], e: WEnv[PathValue]): Labels[PathValue] = symbols(SymbolTable.collect(p, e))
@@ -85,7 +90,12 @@ object FstBackend:
   /** compile `p` in the dialect of `labels`; main's free refs and mentions that `env` does not bind stay
    *  unbound (an error if evaluation reaches them, as in `eval`) */
   def transpile[W](p: WProgram[W], env: WEnv[W], labels: Labels[W]): Transpiled[W] =
-    val (sp, se, label) = labels.dialect match
+    val (sp, se, label) = asSymbols(p, env, labels)
+    Compiler(label).program(sp, se).asInstanceOf[Transpiled[W]]
+
+  /** `p` and `env` read as Zippy_symbols, item for item, and each item's label */
+  private[morkl] def asSymbols[W](p: WProgram[W], env: WEnv[W], labels: Labels[W]): (WProgram[PathValue], WEnv[PathValue], String => Int) =
+    labels.dialect match
       case "bits" =>
         val t = Translate(BitsAsSymbols())
         (t.program(p.asInstanceOf[WProgram[Bits]]), t.env(env.asInstanceOf[WEnv[Bits]]),
@@ -96,22 +106,125 @@ object FstBackend:
       case _ =>
         val l = labels.asInstanceOf[Labels[PathValue]]
         (p.asInstanceOf[WProgram[PathValue]], env.asInstanceOf[WEnv[PathValue]], (s: String) => l.encode(PathValue(s :: Nil))(0))
-    Compiler(label).program(sp, se).asInstanceOf[Transpiled[W]]
 
   /** how long one program's lowering and each graph's optimization may take; past it the best graph
    *  so far is compiled (every pass preserves meaning, so this only forgoes optimization) */
-  private val budgetMillis: Double = sys.props.get("zippy.fst.optimizeMillis").flatMap(_.toDoubleOption).getOrElse(3000.0)
+  private[morkl] val budgetMillis: Double = sys.props.get("zippy.fst.optimizeMillis").flatMap(_.toDoubleOption).getOrElse(3000.0)
 
-  private val Main = RoutinePtr("#main")
+  private[morkl] val Main = RoutinePtr("#main")
 
   /** the expanded size under which an acyclic routine called more than once is inlined */
   private val inlineNodes: Int = sys.props.get("zippy.fst.inlineNodes").flatMap(_.toIntOption).getOrElse(64)
 
   /** how deep loops nest in one C++ function before the next is a function of its own */
-  private val outlineDepth: Int = sys.props.get("zippy.fst.outlineDepth").flatMap(_.toIntOption).getOrElse(20)
+  private[morkl] val outlineDepth: Int = sys.props.get("zippy.fst.outlineDepth").flatMap(_.toIntOption).getOrElse(20)
 
   /** whether [[Transpiled.graph]] is filled in (it is for the cornerstone dumps, not for a replay) */
   @volatile var keepGraphs: Boolean = false
+
+  /** `lowerCalls`, with bounded inlining.  Recursion is lowered as there — a union-saturating
+   *  self-recursion or a mutually recursive SCC becomes a `Fixpoint` — but an acyclic routine is
+   *  inlined only if no call of it is inside a loop, its body has no free names of its own, and it is
+   *  called once or its body with every inlined callee expanded stays under [[inlineNodes]] nodes;
+   *  and a call is inlined by one simultaneous substitution (`Subst`).  (Inlining every acyclic routine is exponential in the translated programs,
+   *  whose Iterations are chains of decoder routines, each calling the next once per item.)  The
+   *  rest stay routines: C++ functions with call tables (Rust functions on the PathMap back-end).
+   *  Returns main's body, the routines by key, and the recursive ones. */
+  private[morkl] def lower(main: Routine, ctx: Map[RoutinePtr, Routine]): (Space, Map[RoutinePtr, Routine], Set[RoutinePtr]) =
+    import Space.*
+    val seen = mutable.LinkedHashMap.empty[RoutinePtr, Routine]
+    def gather(s: Space): Unit =
+      for rp <- callees(s) if ctx.contains(rp) && !seen.contains(rp) do { seen(rp) = ctx(rp); gather(ctx(rp).body) }
+    gather(main.body)
+    val lowered = (seen.toMap + (main.name -> main)).map((k, r) => k -> asFixpoint(r).getOrElse(r))
+    def edgesOf(m: Map[RoutinePtr, Routine]) = m.map((k, r) => k -> callees(r.body).filter(m.contains))
+    def reach(es: Map[RoutinePtr, Set[RoutinePtr]], from: RoutinePtr): Set[RoutinePtr] =
+      val out = mutable.Set.empty[RoutinePtr]; val todo = mutable.Stack.from(es(from))
+      while todo.nonEmpty do { val x = todo.pop(); if out.add(x) then es(x).foreach(todo.push) }
+      out.toSet
+    val edges = edgesOf(lowered)
+    val recursive = lowered.keySet.filter(k => reach(edges, k)(k))
+    var lowered2 = lowered
+    for scc <- recursive.map(k => recursive.filter(o => o == k || (reach(edges, k)(o) && reach(edges, o)(k)))) if scc.size >= 2 do
+      lowerMutualSCC(scc.toVector.sortBy(_.s), lowered).foreach(rw => lowered2 = lowered2 ++ rw)
+    val edges2 = edgesOf(lowered2)
+    val rec = lowered2.keySet.filter(k => reach(edges2, k)(k))
+    val sites = mutable.Map.empty[RoutinePtr, Int].withDefaultValue(0)
+    for r <- lowered2.values; c <- collect(r.body)({ case Call(rp, _, _) => rp })._1 do sites(c._2) += 1
+    // a routine called inside a loop body is called once per group: it stays a function, whose call
+    // table makes a repeated call — `aoe(q, k, n)` for the same q, `neigh(x, y)` for the same cell — a lookup
+    val inLoop = mutable.Set.empty[RoutinePtr]
+    def loopCalls(x: WSpace[PathValue], inside: Boolean): Unit = x match
+      case WSpace.Call(rp, _, ms) => if inside then inLoop += rp; ms.foreach(loopCalls(_, inside))
+      case WSpace.Iteration(src, _, _, body) => loopCalls(src, inside); loopCalls(body, true)
+      case WSpace.Fixpoint(init, _, body) => loopCalls(init, inside); loopCalls(body, true)
+      case WSpace.Fold(src, _, _, _, _, body, _) => loopCalls(src, inside); loopCalls(body, true)
+      case _ => WSpaces.children(x).foreach(loopCalls(_, inside))
+    for r <- lowered2.values do loopCalls(Symbols.fromSpace(r.body), false)
+    val expanded = mutable.Map.empty[RoutinePtr, Int]
+    // a callee's free names are unbound in `eval`'s Call; inlined, the caller's scope would bind them
+    def closedOver(r: Routine): Boolean =
+      val (fr, fm) = WSpaces.free(Symbols.fromSpace(r.body))
+      fr.subsetOf(r.refs.toSet) && fm.subsetOf(r.mentions.toSet)
+    def inlinable(k: RoutinePtr): Boolean =
+      k != main.name && !rec(k) && !inLoop(k) && closedOver(lowered2(k)) && (sites(k) == 1 || size(k) <= inlineNodes)
+    def size(k: RoutinePtr): Int = expanded.get(k) match
+      case Some(n) => n
+      case None =>
+        val calls = collect(lowered2(k).body)({ case Call(rp, _, _) if lowered2.contains(rp) => rp })._1.map(_._2)
+        val n = collect(lowered2(k).body)({ case _ => 1 })._1.size + calls.filter(inlinable).map(size).sum
+        expanded(k) = n
+        n
+    val inl = lowered2.filter((k, _) => inlinable(k))
+    // one SIMULTANEOUS, capture-avoiding substitution per call (`Subst`), parameters bound as `eval`'s
+    // Call binds them (`Map.from`, a later duplicate winning).  `Lower.inline`, which `inlineCalls`
+    // runs, substitutes one parameter at a time, so an argument naming a later parameter — `g(s1, x)`
+    // for `g(s0, s1) = s0` — is substituted again.
+    def once(x: Space): Space = subs(x)(spost = {
+      case Call(rp, rs, ms) if inl.get(rp).exists(r => r.refs.length == rs.length && r.mentions.length == ms.length) =>
+        val r = inl(rp)
+        Subst(r.body, mentions = Map.from(r.mentions zip ms), paths = Map.from(r.refs zip rs))
+    })
+    def inlined(b: Space): Space = all_forever(b, List(once), Deadline.inMillis(budgetMillis))
+    (inlined(lowered2(main.name).body), (lowered2 - main.name).map((k, r) => k -> r.copy(body = inlined(r.body))), rec)
+
+  /** `RecursiveOpGraph.show`'s layout, in time linear in the graph (`show` renders each scope twice) */
+  private[morkl] def render(graphs: StringBuilder, g: RecursiveOpGraph, indent: String, head: String = ""): Unit =
+    graphs ++= head ++= g.root.show += '\n'
+    for (ng, i) <- g.nodes.zipWithIndex do ng match
+      case Left(n) => graphs ++= indent ++= s"$i ${n.show}\n"
+      case Right(sg) => render(graphs, sg, (indent + "  ").take(48), s"$indent$i ")
+
+  /** a routine with its body's free names (which `eval` leaves unbound in a callee) as extra parameters */
+  private[morkl] def closed(r: Routine): (Routine, Int, Int) =
+    val (fr, fm) = WSpaces.free(Symbols.fromSpace(r.body))
+    val xr = fr.toVector.filterNot(r.refs.contains).sortBy(_.s)
+    val xm = fm.toVector.filterNot(r.mentions.contains).sortBy(_.s)
+    (r.copy(refs = r.refs ++ xr, mentions = r.mentions ++ xm), r.refs.length, r.mentions.length)
+
+  /** how often each node is read: once per reading node in its own scope, twice from a nested one
+   *  (read once per group or round) */
+  private[morkl] final class Uses(root: RecursiveOpGraph):
+    private val m = new java.util.IdentityHashMap[RecursiveOpGraph, Array[Int]]()
+    go(Vector(root))
+    def apply(g: RecursiveOpGraph, j: Int): Int = m.get(g)(j)
+    private def go(chain: Vector[RecursiveOpGraph]): Unit =
+      val g = chain.last
+      m.put(g, new Array[Int](g.nodes.length))
+      def add(c: (Int, Int)): Unit = m.get(chain(c._1))(c._2) += (if c._1 < g.level then 2 else 1)
+      for ng <- g.nodes do ng match
+        case Left(n) => n.inputs.foreach(add)
+        case Right(sg) => sg.root.inputs.foreach(add); go(chain :+ sg)
+
+  /** the coordinates outside `sg` that its subtree reads */
+  private[morkl] def externalRefs(sg: RecursiveOpGraph): Vector[(Int, Int)] =
+    val out = mutable.LinkedHashSet.empty[(Int, Int)]
+    def go(g: RecursiveOpGraph): Unit = g.nodes.foreach {
+      case Left(n) => n.inputs.foreach(c => if c._1 < sg.level then out += c)
+      case Right(s) => s.root.inputs.foreach(c => if c._1 < sg.level then out += c); go(s)
+    }
+    go(sg)
+    out.toVector
 
   private final class Compiler(label: String => Int):
     import Space.*
@@ -195,30 +308,6 @@ object FstBackend:
         case b: Block => b.render(sb)
       }
       override def toString: String = { val sb = new StringBuilder; render(sb); sb.toString }
-
-    /** how often each node is read: once per reading node in its own scope, twice from a nested one
-     *  (read once per group or round) */
-    private final class Uses(root: RecursiveOpGraph):
-      private val m = new java.util.IdentityHashMap[RecursiveOpGraph, Array[Int]]()
-      go(Vector(root))
-      def apply(g: RecursiveOpGraph, j: Int): Int = m.get(g)(j)
-      private def go(chain: Vector[RecursiveOpGraph]): Unit =
-        val g = chain.last
-        m.put(g, new Array[Int](g.nodes.length))
-        def add(c: (Int, Int)): Unit = m.get(chain(c._1))(c._2) += (if c._1 < g.level then 2 else 1)
-        for ng <- g.nodes do ng match
-          case Left(n) => n.inputs.foreach(add)
-          case Right(sg) => sg.root.inputs.foreach(add); go(chain :+ sg)
-
-    /** the coordinates outside `sg` that its subtree reads */
-    private def externalRefs(sg: RecursiveOpGraph): Vector[(Int, Int)] =
-      val out = mutable.LinkedHashSet.empty[(Int, Int)]
-      def go(g: RecursiveOpGraph): Unit = g.nodes.foreach {
-        case Left(n) => n.inputs.foreach(c => if c._1 < sg.level then out += c)
-        case Right(s) => s.root.inputs.foreach(c => if c._1 < sg.level then out += c); go(s)
-      }
-      go(sg)
-      out.toVector
 
     /** one graph scope being emitted.  A node's code is written when the node is first needed —
      *  into its own scope's block, which precedes any loop that needs it, since a loop's text is
@@ -516,87 +605,8 @@ object FstBackend:
           case e: MatchError => throw Unsupported(s"no operation-graph node for a subterm: ${e.getMessage.take(120)}")
       if keepGraphs then
         graphs ++= s"== ${r.name.s}(${(r.refs.map(_.s) ++ r.mentions.map(_.s)).mkString(", ")})\n"
-        render(g, "")
+        render(graphs, g, "")
       Scope(g, Vector.empty, b, binds, tabled, Uses(g), 0).result()
-
-    /** `lowerCalls`, with bounded inlining.  Recursion is lowered as there — a union-saturating
-     *  self-recursion or a mutually recursive SCC becomes a `Fixpoint` — but an acyclic routine is
-     *  inlined only if no call of it is inside a loop, its body has no free names of its own, and it is
-     *  called once or its body with every inlined callee expanded stays under [[inlineNodes]] nodes;
-     *  and a call is inlined by one simultaneous substitution (`Subst`).  (Inlining every acyclic routine is exponential in the translated programs,
-     *  whose Iterations are chains of decoder routines, each calling the next once per item.)  The
-     *  rest stay routines: C++ functions with call tables.  Returns main's body, the routines by key,
-     *  and the recursive ones. */
-    private def lower(main: Routine, ctx: Map[RoutinePtr, Routine]): (Space, Map[RoutinePtr, Routine], Set[RoutinePtr]) =
-      val seen = mutable.LinkedHashMap.empty[RoutinePtr, Routine]
-      def gather(s: Space): Unit =
-        for rp <- callees(s) if ctx.contains(rp) && !seen.contains(rp) do { seen(rp) = ctx(rp); gather(ctx(rp).body) }
-      gather(main.body)
-      val lowered = (seen.toMap + (main.name -> main)).map((k, r) => k -> asFixpoint(r).getOrElse(r))
-      def edgesOf(m: Map[RoutinePtr, Routine]) = m.map((k, r) => k -> callees(r.body).filter(m.contains))
-      def reach(es: Map[RoutinePtr, Set[RoutinePtr]], from: RoutinePtr): Set[RoutinePtr] =
-        val out = mutable.Set.empty[RoutinePtr]; val todo = mutable.Stack.from(es(from))
-        while todo.nonEmpty do { val x = todo.pop(); if out.add(x) then es(x).foreach(todo.push) }
-        out.toSet
-      val edges = edgesOf(lowered)
-      val recursive = lowered.keySet.filter(k => reach(edges, k)(k))
-      var lowered2 = lowered
-      for scc <- recursive.map(k => recursive.filter(o => o == k || (reach(edges, k)(o) && reach(edges, o)(k)))) if scc.size >= 2 do
-        lowerMutualSCC(scc.toVector.sortBy(_.s), lowered).foreach(rw => lowered2 = lowered2 ++ rw)
-      val edges2 = edgesOf(lowered2)
-      val rec = lowered2.keySet.filter(k => reach(edges2, k)(k))
-      val sites = mutable.Map.empty[RoutinePtr, Int].withDefaultValue(0)
-      for r <- lowered2.values; c <- collect(r.body)({ case Call(rp, _, _) => rp })._1 do sites(c._2) += 1
-      // a routine called inside a loop body is called once per group: it stays a function, whose call
-      // table makes a repeated call — `aoe(q, k, n)` for the same q, `neigh(x, y)` for the same cell — a lookup
-      val inLoop = mutable.Set.empty[RoutinePtr]
-      def loopCalls(x: WSpace[PathValue], inside: Boolean): Unit = x match
-        case WSpace.Call(rp, _, ms) => if inside then inLoop += rp; ms.foreach(loopCalls(_, inside))
-        case WSpace.Iteration(src, _, _, body) => loopCalls(src, inside); loopCalls(body, true)
-        case WSpace.Fixpoint(init, _, body) => loopCalls(init, inside); loopCalls(body, true)
-        case WSpace.Fold(src, _, _, _, _, body, _) => loopCalls(src, inside); loopCalls(body, true)
-        case _ => WSpaces.children(x).foreach(loopCalls(_, inside))
-      for r <- lowered2.values do loopCalls(Symbols.fromSpace(r.body), false)
-      val expanded = mutable.Map.empty[RoutinePtr, Int]
-      // a callee's free names are unbound in `eval`'s Call; inlined, the caller's scope would bind them
-      def closedOver(r: Routine): Boolean =
-        val (fr, fm) = WSpaces.free(Symbols.fromSpace(r.body))
-        fr.subsetOf(r.refs.toSet) && fm.subsetOf(r.mentions.toSet)
-      def inlinable(k: RoutinePtr): Boolean =
-        k != main.name && !rec(k) && !inLoop(k) && closedOver(lowered2(k)) && (sites(k) == 1 || size(k) <= inlineNodes)
-      def size(k: RoutinePtr): Int = expanded.get(k) match
-        case Some(n) => n
-        case None =>
-          val calls = collect(lowered2(k).body)({ case Call(rp, _, _) if lowered2.contains(rp) => rp })._1.map(_._2)
-          val n = collect(lowered2(k).body)({ case _ => 1 })._1.size + calls.filter(inlinable).map(size).sum
-          expanded(k) = n
-          n
-      val inl = lowered2.filter((k, _) => inlinable(k))
-      // one SIMULTANEOUS, capture-avoiding substitution per call (`Subst`), parameters bound as `eval`'s
-      // Call binds them (`Map.from`, a later duplicate winning).  `Lower.inline`, which `inlineCalls`
-      // runs, substitutes one parameter at a time, so an argument naming a later parameter — `g(s1, x)`
-      // for `g(s0, s1) = s0` — is substituted again.
-      def once(x: Space): Space = subs(x)(spost = {
-        case Call(rp, rs, ms) if inl.get(rp).exists(r => r.refs.length == rs.length && r.mentions.length == ms.length) =>
-          val r = inl(rp)
-          Subst(r.body, mentions = Map.from(r.mentions zip ms), paths = Map.from(r.refs zip rs))
-      })
-      def inlined(b: Space): Space = all_forever(b, List(once), Deadline.inMillis(budgetMillis))
-      (inlined(lowered2(main.name).body), (lowered2 - main.name).map((k, r) => k -> r.copy(body = inlined(r.body))), rec)
-
-    /** `RecursiveOpGraph.show`'s layout, in time linear in the graph (`show` renders each scope twice) */
-    private def render(g: RecursiveOpGraph, indent: String, head: String = ""): Unit =
-      graphs ++= head ++= g.root.show += '\n'
-      for (ng, i) <- g.nodes.zipWithIndex do ng match
-        case Left(n) => graphs ++= indent ++= s"$i ${n.show}\n"
-        case Right(sg) => render(sg, (indent + "  ").take(48), s"$indent$i ")
-
-    /** a routine with its body's free names (which `eval` leaves unbound in a callee) as extra parameters */
-    private def closed(r: Routine): (Routine, Int, Int) =
-      val (fr, fm) = WSpaces.free(Symbols.fromSpace(r.body))
-      val xr = fr.toVector.filterNot(r.refs.contains).sortBy(_.s)
-      val xm = fm.toVector.filterNot(r.mentions.contains).sortBy(_.s)
-      (r.copy(refs = r.refs ++ xr, mentions = r.mentions ++ xm), r.refs.length, r.mentions.length)
 
     /** binds for a closed routine's slots: the first `nr`/`nm` parameters, then unbound names */
     private def params(r: Routine, nr: Int, nm: Int, ref: Int => Val, men: Int => Val): Int => Val = k =>
@@ -711,9 +721,51 @@ object FstBackend:
     case Value(paths: Vector[Array[Int]], bestNanos: Long, firstNanos: Long, states: Long)
     case Failed(kind: String, message: String)
 
+  /** a batch's source language: how its distinct programs are written out as one compilable unit */
+  trait Lang:
+    def ext: String
+    /** the programs, the `i`-th as program `i` of the runner's table, with the runner's `main` */
+    def source(programs: Seq[Transpiled[?]]): String
+
+  /** a located compiler for a [[Lang]] */
+  trait Toolchain:
+    def lang: Lang
+    /** compile `src` into `bin` at optimization level `opt`; `None` on success, else the compiler's complaint */
+    def compile(src: File, bin: File, opt: String, minutes: Long): Option[String]
+
+  /** run `cmd`, its output to `log`; `None` on success (the log deleted), else the log */
+  private[morkl] def build(cmd: Seq[String], log: File, minutes: Long, env: Map[String, String] = Map.empty): Option[String] =
+    val pb = new ProcessBuilder(cmd*).redirectErrorStream(true).redirectOutput(log)
+    env.foreach((k, v) => pb.environment.put(k, v))
+    val pr = pb.start()
+    if !pr.waitFor(minutes, java.util.concurrent.TimeUnit.MINUTES) then
+      pr.destroyForcibly()
+      Some(s"compilation timed out after $minutes minutes")
+    else if pr.exitValue == 0 then { log.delete(); None }
+    else Some(Files.readString(log.toPath))
+
+  /** C++ against cpp/zippy_fst.h: one translation unit, each program in a namespace of its own */
+  object Cpp extends Lang:
+    def ext = "cc"
+    def source(programs: Seq[Transpiled[?]]): String =
+      val sb = new StringBuilder("#include \"zippy_fst.h\"\n\n")
+      for (t, i) <- programs.zipWithIndex do sb ++= s"namespace p$i {\n${t.code}}\n\n"
+      sb ++= "static const zf::Program programs[] = {\n"
+      for (t, i) <- programs.zipWithIndex do
+        sb ++= s"  {\"${t.key}\", &p$i::run, ${t.consts.length}, ${t.lits.length}, ${t.refs.length}, ${t.mentions.length}},\n"
+      sb ++= "};\n\nint main(int argc, char** argv) {\n" +
+        "  return zf::run_main(argc, argv, programs, int(sizeof programs / sizeof *programs));\n}\n"
+      sb.toString
+
   /** where the runtime lives: `$ZIPPY_FST` is the CMake build directory of `cpp/` (holding
    *  libzippy_fst), `cpp/` itself is found beside `toolchain.conf`, and the compiler is the `cxx` tool */
-  final case class Runtime(build: File, include: File, cxx: String)
+  final case class Runtime(build: File, include: File, cxx: String) extends Toolchain:
+    def lang: Lang = Cpp
+    // -O2: generated code is loops over view templates, which are only fast once inlined
+    def compile(src: File, bin: File, opt: String, minutes: Long): Option[String] =
+      FstBackend.build(Seq(cxx, "-std=c++17", opt, "-w", s"-I${include.getPath}", src.getPath, "-o", bin.getPath,
+                           s"-L${this.build.getPath}", "-lzippy_fst", s"-Wl,-rpath,${this.build.getAbsolutePath}"),
+                       new File(bin.getPath + ".compile.txt"), minutes)
   object Runtime:
     def locate(): Either[String, Runtime] =
       val build = sys.env.get("ZIPPY_FST").map(_.trim).filter(_.nonEmpty).map(new File(_))
@@ -728,7 +780,7 @@ object FstBackend:
       yield Runtime(b, new File(r, "cpp"), c)
 
   /** a batch: distinct programs compiled into one binary, and the jobs that run on them */
-  final class Batch(val dir: File, val name: String):
+  final class Batch(val dir: File, val name: String, val lang: Lang = Cpp):
     private val programs = mutable.LinkedHashMap.empty[String, (Int, String, Transpiled[?])]
     // the data file is written as jobs are added: a benchmark's inputs, in thirteen targets, outgrow
     // any one in-memory string
@@ -767,37 +819,20 @@ object FstBackend:
       sb.append("E\n")
       flush()
 
-    def source: String =
-      val sb = new StringBuilder("#include \"zippy_fst.h\"\n\n")
-      for (code, (i, _, _)) <- programs do sb ++= s"namespace p$i {\n$code}\n\n"
-      sb ++= "static const zf::Program programs[] = {\n"
-      for (_, (i, _, t)) <- programs do
-        sb ++= s"  {\"${t.key}\", &p$i::run, ${t.consts.length}, ${t.lits.length}, ${t.refs.length}, ${t.mentions.length}},\n"
-      sb ++= "};\n\nint main(int argc, char** argv) {\n" +
-        "  return zf::run_main(argc, argv, programs, int(sizeof programs / sizeof *programs));\n}\n"
-      sb.toString
+    def source: String = lang.source(programs.valuesIterator.map(_._3).toVector)
 
-    def cc: File = new File(dir, s"$name.cc")
+    def src: File = new File(dir, s"$name.${lang.ext}")
     def bin: File = new File(dir, name)
     def dat: File = new File(dir, s"$name.dat")
 
     def write(): Unit =
       dir.mkdirs()
-      Files.writeString(cc.toPath, source)
+      Files.writeString(src.toPath, source)
       if data != null then { data.close(); data = null }
 
     /** compile and link; `None` on success, else the compiler's complaint */
-    // -O2: generated code is loops over view templates, which are only fast once inlined
-    def compile(rt: Runtime, opt: String = "-O2", compileMinutes: Long = 30): Option[String] =
-      val cmd = Seq(rt.cxx, "-std=c++17", opt, "-w", s"-I${rt.include.getPath}", cc.getPath, "-o", bin.getPath,
-                    s"-L${rt.build.getPath}", "-lzippy_fst", s"-Wl,-rpath,${rt.build.getAbsolutePath}")
-      val log = new File(dir, s"$name.compile.txt")
-      val pr = new ProcessBuilder(cmd*).redirectErrorStream(true).redirectOutput(log).start()
-      if !pr.waitFor(compileMinutes, java.util.concurrent.TimeUnit.MINUTES) then
-        pr.destroyForcibly()
-        Some(s"compilation timed out after $compileMinutes minutes")
-      else if pr.exitValue == 0 then { log.delete(); None }
-      else Some(Files.readString(log.toPath))
+    def compile(tc: Toolchain, opt: String = "-O2", compileMinutes: Long = 30): Option[String] =
+      tc.compile(src, bin, opt, compileMinutes)
 
     /** run every job; a job the binary died on is `Failed("crash", …)` and the rest are resumed */
     def run(options: Seq[String] = Nil, timeoutSeconds: Long = 3600): Map[Long, Outcome] =
@@ -842,8 +877,8 @@ object FstBackend:
     java.util.Arrays.compare(a, b) < 0
 
   /** compile and run one batch of jobs: the outcome per job id, or the compiler's complaint */
-  def runJobs(dir: File, name: String, jobs: Seq[Job[?]], rt: Runtime, options: Seq[String] = Nil): Either[String, Map[Long, Outcome]] =
-    val b = Batch(dir, name)
+  def runJobs(dir: File, name: String, jobs: Seq[Job[?]], rt: Toolchain, options: Seq[String] = Nil): Either[String, Map[Long, Outcome]] =
+    val b = Batch(dir, name, rt.lang)
     jobs.foreach(j => b.add(j))
     b.write()
     b.compile(rt) match

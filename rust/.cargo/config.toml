@@ -1,0 +1,4 @@
+# gxhash, which PathMap hashes with, needs AES; transpiled batches are compiled with the same flags
+# (PathMapBackend.Runtime), so the rlib and the batches agree on target features
+[build]
+rustflags = ["-C", "target-cpu=native"]
