@@ -1,0 +1,43 @@
+# cornerstone aunt, target interned4: the optimized operation graph of each compiled routine
+== #main(family, people)
+Routine[#main](): space
+0 ExtractSpaceMention[family](): space
+1 ExtractSpaceMention[people](): space
+2 Constant[00.00.00.0b](): path
+3 Unwrap[]((0,0), (0,2)): space
+4 Constant[00.00.00.08](): path
+5 Unwrap[]((0,0), (0,4)): space
+6 Constant[00.00.00.09](): path
+7 Unwrap[]((0,0), (0,6)): space
+8 Iteration[§b0]((0,1)): space
+  0 ExtractPathRef[§b0](): path
+  1 ExtractSpaceMention[§r0](): space
+  2 Iteration[§b1]((1,1)): space
+    0 ExtractPathRef[§b1](): path
+    1 ExtractSpaceMention[§r1](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[§b2]((2,1)): space
+      0 ExtractPathRef[§b2](): path
+      1 ExtractSpaceMention[§r2](): space
+      2 Concat[]((2,2), (3,0)): path
+      3 Iteration[§b3]((3,1)): space
+        0 ExtractPathRef[§b3](): path
+        1 ExtractSpaceMention[_](): space
+        2 Concat[]((3,2), (4,0)): path
+        3 Concat[]((0,4), (4,2)): path
+        4 Unwrap[]((0,0), (4,3)): space
+        5 Restriction[]((0,5), (4,4)): space
+        6 TailsUnion[]((4,5)): space
+        7 TailsUnion[]((4,6)): space
+        8 TailsUnion[]((4,7)): space
+        9 TailsUnion[]((4,8)): space
+        10 Restriction[]((0,3), (4,9)): space
+        11 TailsUnion[]((4,10)): space
+        12 TailsUnion[]((4,11)): space
+        13 TailsUnion[]((4,12)): space
+        14 TailsUnion[]((4,13)): space
+        15 Subtraction[]((4,14), (4,4)): space
+        16 Intersection[]((4,15), (0,7)): space
+        17 Wrap[]((4,16), (4,2)): space
+9 Constant[00.00.00.01](): path
+10 Wrap[]((0,8), (0,9)): space

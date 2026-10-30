@@ -1,76 +1,118 @@
 // cornerstone aunt: the aunts of every person in a family (AuntQuery), one routine body over two input spaces
-// target interned4 (bytes dialect), transpiled from 06-interned4.zippy; program key 7d6211f2e27b79d02e53
+// target interned4 (bytes dialect), compiled from the optimized graph in 06-interned4.graph; program key 835f7936d0260a9059d4
 // inputs, bound by position from 06-interned4.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):
-//   c.consts[0] = "00.00.00.0b"
-//   c.consts[1] = "00.00.00.08"
-//   c.consts[2] = "00.00.00.09"
-//   c.consts[3] = "00.00.00.01"
-//   c.mens[0]   = S"family", 26 paths
-//   c.mens[1]   = S"people", 7 paths
+//   K[0] = "00.00.00.0b"
+//   K[1] = "00.00.00.08"
+//   K[2] = "00.00.00.09"
+//   K[3] = "00.00.00.01"
+//   M[0] = S"people", 7 paths
+//   M[1] = S"family", 26 paths
 // value: 3 paths
-// build: c++ -std=c++17 -O0 -I<repo>/cpp 06-interned4.cc -L$ZIPPY_FST -lzippy_fst -Wl,-rpath,$ZIPPY_FST -o 06-interned4
+// build: c++ -std=c++17 -O2 -I<repo>/cpp 06-interned4.cc -L$ZIPPY_FST -lzippy_fst -Wl,-rpath,$ZIPPY_FST -o 06-interned4
 // run:   ./06-interned4 06-interned4.dat [--crosscheck | --lib | --no-memo | --counts]
 
 #include "zippy_fst.h"
 
 namespace p0 {
-struct E1 { };
-struct E2 { const zf::P* p0; };
-struct E3 { const zf::P* p0; const zf::P* p1; };
-struct E4 { const zf::P* p0; const zf::P* p1; const zf::P* p2; };
-static zf::S f4(zf::Ctx& c, const E4& e, const zf::P& h7, zf::S t8);
-static zf::S f3(zf::Ctx& c, const E3& e, const zf::P& h5, zf::S t6);
-static zf::S f2(zf::Ctx& c, const E2& e, const zf::P& h3, zf::S t4);
-static zf::S f1(zf::Ctx& c, const E1& e, const zf::P& h1, zf::S t2);
-static zf::S f4(zf::Ctx& c, const E4& e, const zf::P& h7, zf::S t8) {
-  zf::S s9 = c.unwrap(c.mens[0], c.consts[0]);
-  zf::S s10 = c.unwrap(c.mens[0], c.consts[1]);
-  zf::P p11 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p12 = zf::Ctx::cat(p11, (*e.p2));
-  zf::P p13 = zf::Ctx::cat(p12, h7);
-  zf::P p14 = zf::Ctx::cat(c.consts[1], p13);
-  zf::S s15 = c.unwrap(c.mens[0], p14);
-  zf::S s16 = c.restrict_(s10, s15);
-  zf::S s17 = c.tails_union(s16);
-  zf::S s18 = c.tails_union(s17);
-  zf::S s19 = c.tails_union(s18);
-  zf::S s20 = c.tails_union(s19);
-  zf::S s21 = c.restrict_(s9, s20);
-  zf::S s22 = c.tails_union(s21);
-  zf::S s23 = c.tails_union(s22);
-  zf::S s24 = c.tails_union(s23);
-  zf::S s25 = c.tails_union(s24);
-  zf::S s26 = c.sub(s25, s15);
-  zf::S s27 = c.unwrap(c.mens[0], c.consts[2]);
-  zf::S s28 = c.inter(s26, s27);
-  zf::S s29 = c.wrap(s28, p13);
-  return s29;
-}
-static zf::S f3(zf::Ctx& c, const E3& e, const zf::P& h5, zf::S t6) {
-  const E4 e30 = E4{&(*e.p0), &(*e.p1), &h5};
-  zf::S s31 = c.iter_m(4, t6, {c.mens[0]}, {&(*e.p0), &(*e.p1), &h5}, [&](const zf::P& h7, zf::S t8) -> zf::S { return f4(c, e30, h7, t8); });
-  return s31;
-}
-static zf::S f2(zf::Ctx& c, const E2& e, const zf::P& h3, zf::S t4) {
-  const E3 e32 = E3{&(*e.p0), &h3};
-  zf::S s33 = c.iter_m(3, t4, {c.mens[0]}, {&(*e.p0), &h3}, [&](const zf::P& h5, zf::S t6) -> zf::S { return f3(c, e32, h5, t6); });
-  return s33;
-}
-static zf::S f1(zf::Ctx& c, const E1& e, const zf::P& h1, zf::S t2) {
-  const E2 e34 = E2{&h1};
-  zf::S s35 = c.iter_m(2, t2, {c.mens[0]}, {&h1}, [&](const zf::P& h3, zf::S t4) -> zf::S { return f2(c, e34, h3, t4); });
-  return s35;
-}
-zf::S run(zf::Ctx& c) {
-  const E1 e36 = E1{};
-  zf::S s37 = c.iter_m(1, c.mens[1], {c.mens[0]}, {}, [&](const zf::P& h1, zf::S t2) -> zf::S { return f1(c, e36, h1, t2); });
-  zf::S s38 = c.wrap(s37, c.consts[3]);
-  return s38;
+zf::S run(zf::Rt& rt) {
+  zf::Store& st = rt.st;
+  const zf::Path* K = rt.consts.data();
+  const zf::S* L = rt.lits.data();
+  const zf::Path* R = rt.refs.data();
+  const zf::S* M = rt.mens.data();
+  const zf::S s25 = st.unwrap(M[1], K[0]);
+  const zf::S s26 = st.unwrap(M[1], K[1]);
+  const zf::S s36 = st.unwrap(M[1], K[2]);
+  zf::S s1;
+  {
+    zf::Acc acc5(st);
+    for (zf::Arcs it2(st, M[0]); it2.next();) {
+      rt.tick();
+      const zf::Label h3 = it2.label;
+      const zf::S t4 = it2.target;
+      const zf::Path hp27 = zf::Path::one(h3);
+      zf::S s7;
+      zf::Key k39(406371180);
+      k39.add(-2098732757);
+      k39.add(t4);
+      k39.add(hp27);
+      k39.add(M[1]);
+      k39.add(s26);
+      k39.add(s25);
+      k39.add(s36);
+      if (!rt.look(k39, s7)) {
+        zf::Acc acc11(st);
+        for (zf::Arcs it8(st, t4); it8.next();) {
+          rt.tick();
+          const zf::Label h9 = it8.label;
+          const zf::S t10 = it8.target;
+          const zf::Path hp28 = zf::Path::one(h9);
+          const zf::Path p29 = zf::Path::cat(hp27, hp28);
+          zf::S s13;
+          zf::Key k38(1801245289);
+          k38.add(-717907805);
+          k38.add(t10);
+          k38.add(p29);
+          k38.add(M[1]);
+          k38.add(s26);
+          k38.add(s25);
+          k38.add(s36);
+          if (!rt.look(k38, s13)) {
+            zf::Acc acc17(st);
+            for (zf::Arcs it14(st, t10); it14.next();) {
+              rt.tick();
+              const zf::Label h15 = it14.label;
+              const zf::S t16 = it14.target;
+              const zf::Path hp30 = zf::Path::one(h15);
+              const zf::Path p31 = zf::Path::cat(p29, hp30);
+              zf::S s19;
+              zf::Key k37(268458206);
+              k37.add(1662751371);
+              k37.add(t16);
+              k37.add(p31);
+              k37.add(M[1]);
+              k37.add(s26);
+              k37.add(s25);
+              k37.add(s36);
+              if (!rt.look(k37, s19)) {
+                zf::Acc acc23(st);
+                for (zf::Arcs it20(st, t16); it20.next();) {
+                  rt.tick();
+                  const zf::Label h21 = it20.label;
+                  const zf::S t22 = it20.target;
+                  const zf::Path hp32 = zf::Path::one(h21);
+                  const zf::Path p33 = zf::Path::cat(p31, hp32);
+                  const zf::Path p34 = zf::Path::cat(K[1], p33);
+                  const zf::S s35 = st.unwrap(M[1], p34);
+                  const zf::S r24 = zf::mat(st, zf::wrap(zf::inter(zf::sub(zf::tails_union(st, zf::tails_union(st, zf::tails_union(st, zf::tails_union(st, zf::res(st, zf::base(s25), zf::tails_union(st, zf::tails_union(st, zf::tails_union(st, zf::tails_union(st, zf::res(st, zf::base(s26), zf::base(s35))))))))))), zf::base(s35)), zf::base(s36)), p33));
+                  acc23.add(r24);
+                }
+                s19 = acc23.done();
+                rt.keep(k37, s19);
+              }
+              const zf::S r18 = s19;
+              acc17.add(r18);
+            }
+            s13 = acc17.done();
+            rt.keep(k38, s13);
+          }
+          const zf::S r12 = s13;
+          acc11.add(r12);
+        }
+        s7 = acc11.done();
+        rt.keep(k39, s7);
+      }
+      const zf::S r6 = s7;
+      acc5.add(r6);
+    }
+    s1 = acc5.done();
+  }
+  return zf::mat(st, zf::wrap(zf::base(s1), K[3]));
 }
 }
 
 static const zf::Program programs[] = {
-  {"7d6211f2e27b79d02e53", &p0::run, 4, 0, 0, 2},
+  {"835f7936d0260a9059d4", &p0::run, 4, 0, 0, 2},
 };
 
 int main(int argc, char** argv) {

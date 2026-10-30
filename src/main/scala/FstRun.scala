@@ -29,6 +29,7 @@ import scala.concurrent.duration.Duration
  *    --reps N          evaluations per job, best time reported (1)
  *    --jvm N           also time `eval` and `evalI` on each case, best of N (0: off)
  *    --runner ARGS     options passed to every runner (e.g. "--crosscheck", "--lib", "--millis 60000")
+ *    --opt FLAG        the C++ optimization level of the generated code (-O2)
  *    --keep x          keep each batch's source, data and binary
  *
  *  Output in the work directory: `results.tsv` (one row per job: suite, target, verdict, sizes and
@@ -60,7 +61,7 @@ object FstRun:
         case t: Throwable => refused += target -> s"translate-error-${t.getClass.getSimpleName}"; None
     def add[W](target: String, p: WProgram[W], e: WEnv[W], want: Set[W], labels: Labels[W]): Unit =
       if targets(target) then
-        attempt(target)(transpile(p, e)).foreach { t =>
+        attempt(target)(transpile(p, e, labels)).foreach { t =>
           jobs += Planned(c.suite, Option(c.executor).getOrElse("eval"), target, Job(nextId(), t, e, labels, reps), want, c.evalNanos, caseNo, p)
         }
     /** a translation, and its value; `None` if it cannot be built */
@@ -135,6 +136,7 @@ object FstRun:
     val reps = opts.get("--reps").map(_.toInt).getOrElse(1)
     val jvmReps = opts.get("--jvm").map(_.toInt).getOrElse(0)
     val keep = opts.contains("--keep")
+    val opt = opts.getOrElse("--opt", "-O2")
     val runnerOpts = opts.get("--runner").map(_.split(' ').filter(_.nonEmpty).toSeq).getOrElse(Nil)
     val rt = FstBackend.Runtime.locate().fold(m => { System.err.println(m); sys.exit(2) }, identity)
     work.mkdirs()
@@ -193,7 +195,7 @@ object FstRun:
         Future {
           b.write()
           val c0 = System.nanoTime
-          val compiled = b.compile(rt)
+          val compiled = b.compile(rt, opt)
           val c1 = System.nanoTime
           val got: Map[Long, Outcome] = compiled match
             case Some(err) =>
@@ -268,8 +270,10 @@ object FstRun:
           def few(s: Set[Any]) = s.take(30).map(_.toString).toVector.sorted.mkString("{", ", ", if s.size > 30 then s", … ${s.size}}" else "}")
           w.println(s"missing\t${few(want -- got)}\nextra\t${few(got -- want)}")
         case _ => ()
-      w.println(s"consts\t${j.job.t.consts.mkString(" ")}")
+      w.println(s"consts\t${j.job.t.consts.map(_.show).mkString(" ")}")
       w.println(s"refs\t${j.job.t.refs.map(_.s).mkString(" ")}\nmentions\t${j.job.t.mentions.map(_.s).mkString(" ")}")
+      w.println("graph")
+      w.println(j.job.t.graph)
       w.println("code")
       w.println(j.job.t.code)
     finally w.close()

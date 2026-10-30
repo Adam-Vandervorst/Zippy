@@ -1,92 +1,92 @@
-stone	target	dialect	file	lines	bytes	routine_fns	binder_fns	store_ops	consts	literals	mentions	value_paths	key
-aunt	symbols	symbols	01-symbols	23	851	0	1	13	4	0	2	3	505cfb570c79c74a2850
-aunt	fibonacci	bits	02-fibonacci	134	5371	5	8	38	7	0	2	3	96006a249dc42b9b89dd
-aunt	fibonacci-unrolled	bits	03-fibonacci-unrolled	620	26425	25	42	154	7	0	2	3	07116c97d6148cc4d630
-aunt	cstring	bytes	04-cstring	76	2974	3	4	22	6	1	2	3	df48f450493e2bd38737
-aunt	cstring-unrolled	bytes	05-cstring-unrolled	373	15771	15	26	88	6	1	2	3	36b94090ce011e5f5955
-aunt	interned4	bytes	06-interned4	53	2314	0	4	22	4	0	2	3	7d6211f2e27b79d02e53
-aunt	interned1	bytes	07-interned1	23	851	0	1	13	4	0	2	3	505cfb570c79c74a2850
-aunt	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	134	5371	5	8	38	7	0	2	3	96006a249dc42b9b89dd
-aunt	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	134	5371	5	8	38	7	0	2	3	96006a249dc42b9b89dd
-aunt	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	134	5371	5	8	38	7	0	2	3	96006a249dc42b9b89dd
-aunt	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	279	14153	3	32	50	6	1	2	3	6f863e81e2c09efc4482
-aunt	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	76	2974	3	4	22	6	1	2	3	df48f450493e2bd38737
-aunt	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	333	33347	0	32	106	4	0	2	3	035e8fbffec6b74cea65
-datalog-sn	symbols	symbols	01-symbols	67	2642	2	4	23	0	0	1	6	56f7b0461442bd18b34a
-datalog-sn	fibonacci	bits	02-fibonacci	151	6026	7	8	37	3	0	1	6	0790cc9d74838eca9906
-datalog-sn	fibonacci-unrolled	bits	03-fibonacci-unrolled	304	12524	15	18	69	3	0	1	6	ca935ba311cf05acbf9b
-datalog-sn	cstring	bytes	04-cstring	93	3627	5	4	21	2	1	1	6	0f24acb79dd8661773eb
-datalog-sn	cstring-unrolled	bytes	05-cstring-unrolled	125	4932	7	6	27	2	1	1	6	3e48767f1ff6195394a6
-datalog-sn	interned4	bytes	06-interned4	175	8358	2	16	47	0	0	1	6	888b741d1f610b866c35
-datalog-sn	interned1	bytes	07-interned1	67	2642	2	4	23	0	0	1	6	56f7b0461442bd18b34a
-datalog-sn	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	151	6026	7	8	37	3	0	1	6	0790cc9d74838eca9906
-datalog-sn	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	151	6026	7	8	37	3	0	1	6	0790cc9d74838eca9906
-datalog-sn	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	151	6026	7	8	37	3	0	1	6	0790cc9d74838eca9906
-datalog-sn	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	296	14824	5	32	49	2	1	1	6	b57abf4d606ba1278020
-datalog-sn	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	93	3627	5	4	21	2	1	1	6	0f24acb79dd8661773eb
-datalog-sn	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	1183	131313	2	128	271	0	0	1	6	9590855b0fc2860862af
-gol	symbols	symbols	01-symbols	141	5855	2	10	56	1	3	1	3	086dde7df5e168331dce
-gol	fibonacci	bits	02-fibonacci	512	22938	22	28	141	4	3	1	3	37c4006340b4bc027489
-gol	fibonacci-unrolled	bits	03-fibonacci-unrolled	1878	88401	79	119	449	4	3	1	3	3be2155b811e50257d76
-gol	cstring	bytes	04-cstring	304	13003	15	14	85	3	4	1	3	ebd70a319c5ccb829a24
-gol	cstring-unrolled	bytes	05-cstring-unrolled	1011	46795	44	63	232	3	4	1	3	becc7153711340f79856
-gol	interned4	bytes	06-interned4	393	25149	2	40	86	1	3	1	3	68b7f86c1f896608e64b
-gol	interned1	bytes	07-interned1	141	5855	2	10	56	1	3	1	3	086dde7df5e168331dce
-gol	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	512	22938	22	28	141	4	3	1	3	37c4006340b4bc027489
-gol	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	512	22938	22	28	141	4	3	1	3	37c4006340b4bc027489
-gol	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	512	22938	22	28	141	4	3	1	3	37c4006340b4bc027489
-gol	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	1032	60141	15	112	183	3	4	1	3	f32f4b0d87f1d122d3bf
-gol	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	304	13003	15	14	85	3	4	1	3	ebd70a319c5ccb829a24
-gol	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	2745	693095	2	320	366	1	3	1	3	4c80b1f13291c41e4143
-puzzle15	symbols	symbols	01-symbols	3226	209418	2	266	1595	80	25	1	2	dcaa54d22cd7272b5362
-puzzle15	fibonacci	bits	02-fibonacci	18508	1316886	793	1056	5005	83	25	1	2	39763e451a98c499cb8f
-puzzle15	fibonacci-unrolled	bits	03-fibonacci-unrolled	100849	7562339	3961	6600	24013	83	25	1	2	bbd4730a5980ae685bab
-puzzle15	cstring	bytes	04-cstring	10590	742224	529	528	2893	82	26	1	2	6de97ec0f570ab9d4894
-puzzle15	cstring-unrolled	bytes	05-cstring-unrolled	29854	2204051	1321	1848	6853	82	26	1	2	e2b4dc32724cecc5e505
-puzzle15	interned4	bytes	06-interned4	9664	1649453	2	1064	2441	80	25	1	2	559b47af2b32cfd98a41
-puzzle15	interned1	bytes	07-interned1	3226	209418	2	266	1595	80	25	1	2	dcaa54d22cd7272b5362
-puzzle15	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	18508	1316886	793	1056	5005	83	25	1	2	39763e451a98c499cb8f
-puzzle15	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	18508	1316886	793	1056	5005	83	25	1	2	39763e451a98c499cb8f
-puzzle15	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	18508	1316886	793	1056	5005	83	25	1	2	39763e451a98c499cb8f
-puzzle15	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	38303	3556879	529	4224	6589	82	26	1	2	06eb79cb374a0c7dd51e
-puzzle15	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	10590	742224	529	528	2893	82	26	1	2	6de97ec0f570ab9d4894
-puzzle15	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	69752	86255156	2	8512	10337	80	25	1	2	4ce57304ddf55df3d0cb
-temperature	symbols	symbols	01-symbols	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	fibonacci	bits	02-fibonacci	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	fibonacci-unrolled	bits	03-fibonacci-unrolled	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	cstring	bytes	04-cstring	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	cstring-unrolled	bytes	05-cstring-unrolled	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	interned4	bytes	06-interned4	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	interned1	bytes	07-interned1	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-temperature	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	6	163	0	0	3	0	2	1	9	8c91881ab35defa0b9f9
-nqueens	symbols	symbols	01-symbols	141	6208	1	11	59	5	3	0	32	6ac41c5b754998dee7f5
-nqueens	fibonacci	bits	02-fibonacci	779	36762	34	44	202	7	3	0	32	23d84f6e199efac0528c
-nqueens	fibonacci-unrolled	bits	03-fibonacci-unrolled	2935	145096	122	187	686	7	3	0	32	5176aa29b9cb618f18f6
-nqueens	cstring	bytes	04-cstring	449	20583	23	22	114	6	4	0	32	41c012d8b5754c2e5afa
-nqueens	cstring-unrolled	bytes	05-cstring-unrolled	636	29679	34	33	147	6	4	0	32	4f745a6ceb815698dd70
-nqueens	interned4	bytes	06-interned4	405	26726	1	44	92	5	3	0	32	1b1b20dc97b8db85e1a8
-nqueens	interned1	bytes	07-interned1	141	6208	1	11	59	5	3	0	32	6ac41c5b754998dee7f5
-nqueens	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	779	36762	34	44	202	7	3	0	32	23d84f6e199efac0528c
-nqueens	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	779	36762	34	44	202	7	3	0	32	23d84f6e199efac0528c
-nqueens	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	779	36762	34	44	202	7	3	0	32	23d84f6e199efac0528c
-nqueens	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	1604	99286	23	176	268	6	4	0	32	6f20493a002c25b8c855
-nqueens	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	449	20583	23	22	114	6	4	0	32	41c012d8b5754c2e5afa
-nqueens	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	2869	759656	1	352	400	5	3	0	32	eb24a76bf0e8bdd83e1b
-puzzle3-full	symbols	symbols	01-symbols	347	15062	0	27	176	17	5	0	12	c7de2cae19b866a63cde
-puzzle3-full	fibonacci	bits	02-fibonacci	1709	78701	71	97	478	20	5	0	12	217071bc539e342000bf
-puzzle3-full	fibonacci-unrolled	bits	03-fibonacci-unrolled	6396	312614	263	409	1534	20	5	0	12	a7158a0f39b29e46300e
-puzzle3-full	cstring	bytes	04-cstring	991	44317	47	49	286	19	6	0	12	068977263c99e84e2c8f
-puzzle3-full	cstring-unrolled	bytes	05-cstring-unrolled	2066	96241	95	121	502	19	6	0	12	983d34d34fe8b39ec9f3
-puzzle3-full	interned4	bytes	06-interned4	989	63208	0	105	266	17	5	0	12	b39a7ece24ae8639f46c
-puzzle3-full	interned1	bytes	07-interned1	347	15062	0	27	176	17	5	0	12	c7de2cae19b866a63cde
-puzzle3-full	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	1709	78701	71	97	478	20	5	0	12	217071bc539e342000bf
-puzzle3-full	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	1709	78701	71	97	478	20	5	0	12	217071bc539e342000bf
-puzzle3-full	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	1709	78701	71	97	478	20	5	0	12	217071bc539e342000bf
-puzzle3-full	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	3504	215263	47	385	622	19	6	0	12	0964834cabd97341cea1
-puzzle3-full	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	991	44317	47	49	286	19	6	0	12	068977263c99e84e2c8f
-puzzle3-full	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	6981	1772616	0	833	1106	17	5	0	12	75635cfdc715f93f5b18
+stone	target	dialect	file	lines	bytes	routine_fns	loops	materializations	graph_nodes	consts	literals	mentions	value_paths	key
+aunt	symbols	symbols	01-symbols	26	952	0	1	7	23	4	0	2	3	6ba2233cbb1aafcf9f10
+aunt	fibonacci	bits	02-fibonacci	279	7749	5	8	28	101	7	0	2	3	e1d14b8444e3c740b81a
+aunt	fibonacci-unrolled	bits	03-fibonacci-unrolled	994	29558	23	44	114	427	7	0	2	3	17af514d00b5471b4de5
+aunt	cstring	bytes	04-cstring	156	4484	3	4	18	61	6	1	2	3	f004b2a790d6cde5c967
+aunt	cstring-unrolled	bytes	05-cstring-unrolled	615	18383	13	28	75	257	6	1	2	3	89c029028cfccc8d39a2
+aunt	interned4	bytes	06-interned4	95	3347	0	4	10	41	4	0	2	3	835f7936d0260a9059d4
+aunt	interned1	bytes	07-interned1	26	952	0	1	7	23	4	0	2	3	6ba2233cbb1aafcf9f10
+aunt	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	279	7749	5	8	28	101	7	0	2	3	e1d14b8444e3c740b81a
+aunt	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	279	7749	5	8	28	101	7	0	2	3	e1d14b8444e3c740b81a
+aunt	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	279	7749	5	8	28	101	7	0	2	3	e1d14b8444e3c740b81a
+aunt	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	912	41027	3	32	46	152	6	1	2	3	74cb096bdab785aca837
+aunt	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	156	4484	3	4	18	61	6	1	2	3	f004b2a790d6cde5c967
+aunt	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	768	42528	0	32	38	209	4	0	2	3	a1cf6529d1c8a3aca362
+datalog-sn	symbols	symbols	01-symbols	117	3240	2	3	11	45	0	0	1	6	ed94e4645fa3a120a53d
+datalog-sn	fibonacci	bits	02-fibonacci	249	7269	7	8	27	115	3	0	1	6	ecc0ec0cf832bf3427b4
+datalog-sn	fibonacci-unrolled	bits	03-fibonacci-unrolled	512	14829	15	18	49	214	3	0	1	6	9e13d9cbbce608d557a4
+datalog-sn	cstring	bytes	04-cstring	162	4773	5	4	17	75	2	1	1	6	73e28cd9940be26d9bf6
+datalog-sn	cstring-unrolled	bytes	05-cstring-unrolled	220	6347	7	6	21	95	2	1	1	6	c04fad9df8d98e5848bd
+datalog-sn	interned4	bytes	06-interned4	390	13876	2	12	20	90	0	0	1	6	6153cacd3c47dcbfea64
+datalog-sn	interned1	bytes	07-interned1	117	3240	2	3	11	45	0	0	1	6	ed94e4645fa3a120a53d
+datalog-sn	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	249	7269	7	8	27	115	3	0	1	6	ecc0ec0cf832bf3427b4
+datalog-sn	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	249	7269	7	8	27	115	3	0	1	6	ecc0ec0cf832bf3427b4
+datalog-sn	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	249	7269	7	8	27	115	3	0	1	6	ecc0ec0cf832bf3427b4
+datalog-sn	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	659	25300	5	32	45	166	2	1	1	6	1e0b60400acf1077bb1c
+datalog-sn	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	162	4773	5	4	17	75	2	1	1	6	73e28cd9940be26d9bf6
+datalog-sn	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	3060	178786	2	96	104	510	0	0	1	6	dbae69881b83899cb03c
+gol	symbols	symbols	01-symbols	204	6897	1	10	40	86	1	3	1	3	94f3b7e4d204c8583d57
+gol	fibonacci	bits	02-fibonacci	997	29691	21	28	99	386	4	3	1	3	d5b29b1f78950fbee8f0
+gol	fibonacci-unrolled	bits	03-fibonacci-unrolled	3061	95868	73	125	331	1374	4	3	1	3	7d4d822aecf39889a485
+gol	cstring	bytes	04-cstring	578	17600	14	14	64	233	3	4	1	3	5ecdf5c72c5313695ecd
+gol	cstring-unrolled	bytes	05-cstring-unrolled	1686	53082	38	69	195	741	3	4	1	3	6f22657f293197efc840
+gol	interned4	bytes	06-interned4	771	38375	1	40	70	194	1	3	1	3	fd8b2131de048fb568c3
+gol	interned1	bytes	07-interned1	204	6897	1	10	40	86	1	3	1	3	94f3b7e4d204c8583d57
+gol	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	997	29691	21	28	99	386	4	3	1	3	d5b29b1f78950fbee8f0
+gol	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	997	29691	21	28	99	386	4	3	1	3	d5b29b1f78950fbee8f0
+gol	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	997	29691	21	28	99	386	4	3	1	3	d5b29b1f78950fbee8f0
+gol	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	3224	142553	14	112	162	569	3	4	1	3	46c8f1d0b9e5e22c1c6b
+gol	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	578	17600	14	14	64	233	3	4	1	3	5ecdf5c72c5313695ecd
+gol	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	6293	362426	1	320	350	1202	1	3	1	3	73086c98180895cb627d
+puzzle15	symbols	symbols	01-symbols	5259	314572	2	279	720	2233	81	25	1	2	6b6d1a9e97a34bfb066c
+puzzle15	fibonacci	bits	02-fibonacci	34607	1287692	792	1056	3114	19051	83	25	1	2	95153d7efcc9aad21a2b
+puzzle15	fibonacci-unrolled	bits	03-fibonacci-unrolled	185374	6986476	3942	6600	16578	96722	83	25	1	2	2b11e264e6467820af05
+puzzle15	cstring	bytes	04-cstring	20619	783704	528	528	1794	11704	82	26	1	2	5a0393df4dc560bb3eb2
+puzzle15	cstring-unrolled	bytes	05-cstring-unrolled	57254	2170207	1302	1848	4962	29853	82	26	1	2	5c9dbe5d018e2c14f622
+puzzle15	interned4	bytes	06-interned4	21593	1267815	2	1068	1510	5440	81	25	1	2	57e80746993647faf216
+puzzle15	interned1	bytes	07-interned1	5259	314572	2	279	720	2233	81	25	1	2	6b6d1a9e97a34bfb066c
+puzzle15	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	34607	1287692	792	1056	3114	19051	83	25	1	2	95153d7efcc9aad21a2b
+puzzle15	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	34607	1287692	792	1056	3114	19051	83	25	1	2	95153d7efcc9aad21a2b
+puzzle15	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	34607	1287692	792	1056	3114	19051	83	25	1	2	95153d7efcc9aad21a2b
+puzzle15	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	118346	4982764	528	4224	5490	24633	82	26	1	2	5ba7e387097fbbe0b652
+puzzle15	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	20619	783704	528	528	1794	11704	82	26	1	2	5a0393df4dc560bb3eb2
+puzzle15	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	178568	10715349	2	8424	8842	35316	81	25	1	2	1e85902efffda401684f
+temperature	symbols	symbols	01-symbols	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	fibonacci	bits	02-fibonacci	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	fibonacci-unrolled	bits	03-fibonacci-unrolled	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	cstring	bytes	04-cstring	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	cstring-unrolled	bytes	05-cstring-unrolled	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	interned4	bytes	06-interned4	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	interned1	bytes	07-interned1	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+temperature	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	8	320	0	0	1	7	0	2	1	9	967b29a3b8952db774bd
+nqueens	symbols	symbols	01-symbols	229	7827	1	11	42	100	5	3	0	32	1e14ee9b48e8d515062f
+nqueens	fibonacci	bits	02-fibonacci	1476	45345	34	44	144	626	7	3	0	32	02d889ae808a6ea71c36
+nqueens	fibonacci-unrolled	bits	03-fibonacci-unrolled	4786	153646	117	189	488	2196	7	3	0	32	b3d1e1c774e92bcd038c
+nqueens	cstring	bytes	04-cstring	869	27324	23	22	89	380	6	4	0	32	3e1dda672d6356026885
+nqueens	cstring-unrolled	bytes	05-cstring-unrolled	1048	33609	29	35	114	502	6	4	0	32	6dab9cee0ead7bc30b35
+nqueens	interned4	bytes	06-interned4	919	43805	1	44	75	232	5	3	0	32	854844312ba703a08491
+nqueens	interned1	bytes	07-interned1	229	7827	1	11	42	100	5	3	0	32	1e14ee9b48e8d515062f
+nqueens	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	1476	45345	34	44	144	626	7	3	0	32	02d889ae808a6ea71c36
+nqueens	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	1476	45345	34	44	144	626	7	3	0	32	02d889ae808a6ea71c36
+nqueens	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	1476	45345	34	44	144	626	7	3	0	32	02d889ae808a6ea71c36
+nqueens	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	4719	205951	23	176	243	919	6	4	0	32	2e43137b7e2fca6941a7
+nqueens	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	869	27324	23	22	89	380	6	4	0	32	3e1dda672d6356026885
+nqueens	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	7709	441179	1	352	383	1464	5	3	0	32	c89fe133ca94640013b9
+puzzle3-full	symbols	symbols	01-symbols	865	46608	0	28	102	247	18	5	0	12	6712f3b0b6d4e7584317
+puzzle3-full	fibonacci	bits	02-fibonacci	2882	90567	71	97	312	1338	20	5	0	12	891cbd070b7f9614eaea
+puzzle3-full	fibonacci-unrolled	bits	03-fibonacci-unrolled	10273	331447	258	409	1056	4669	20	5	0	12	3c87896fcde34260b336
+puzzle3-full	cstring	bytes	04-cstring	1680	54082	47	49	192	813	19	6	0	12	fcef8b1697c79274d617
+puzzle3-full	cstring-unrolled	bytes	05-cstring-unrolled	3332	107588	90	121	360	1546	19	6	0	12	2ca242ac236790647a09
+puzzle3-full	interned4	bytes	06-interned4	3276	180339	0	97	172	538	18	5	0	12	bfe98223f847fb42146a
+puzzle3-full	interned1	bytes	07-interned1	865	46608	0	28	102	247	18	5	0	12	6712f3b0b6d4e7584317
+puzzle3-full	bits->bytes(fibonacci)	bytes	08-bits-to-bytes-of-fibonacci	2882	90567	71	97	312	1338	20	5	0	12	891cbd070b7f9614eaea
+puzzle3-full	bits->symbols(fibonacci)	symbols	09-bits-to-symbols-of-fibonacci	2882	90567	71	97	312	1338	20	5	0	12	891cbd070b7f9614eaea
+puzzle3-full	bytes->symbols(bits->bytes(fibonacci))	symbols	10-bytes-to-symbols-of-bits-to-bytes-of-fibonacci	2882	90567	71	97	312	1338	20	5	0	12	891cbd070b7f9614eaea
+puzzle3-full	bytes->bits(cstring)	bits	11-bytes-to-bits-of-cstring	9107	391369	47	385	528	1982	19	6	0	12	6b730315a8ad2ee4391c
+puzzle3-full	bytes->symbols(cstring)	symbols	12-bytes-to-symbols-of-cstring	1680	54082	47	49	192	813	19	6	0	12	fcef8b1697c79274d617
+puzzle3-full	bytes->bits(interned4)	bits	13-bytes-to-bits-of-interned4	26443	1595721	0	741	816	3254	18	5	0	12	0563aaff0d8d3e7712fa

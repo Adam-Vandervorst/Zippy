@@ -10,10 +10,11 @@ import scala.language.implicitConversions
  *
  *  `Test/runMain morkl.CornerstoneFst <out dir>` writes
  *
- *    - `<out>/code/<stone>/NN-<target>.{zippy,cc,dat}`: each of EquivPipelineTest's seven cornerstones,
- *      exactly as the pipeline runs it, in each of FstRun's thirteen targets — the program in that
- *      target's dialect, the C++ it transpiles to (one standalone translation unit, `main` included) and
- *      the inputs it reads — plus `<out>/code/index.tsv` (one row per file: sizes and function counts);
+ *    - `<out>/code/<stone>/NN-<target>.{zippy,graph,cc,dat}`: each of EquivPipelineTest's seven
+ *      cornerstones, exactly as the pipeline runs it, in each of FstRun's thirteen targets — the program
+ *      in that target's dialect, the optimized operation graph it is compiled from, the C++ (one
+ *      standalone translation unit, `main` included) and the inputs it reads — plus
+ *      `<out>/code/index.tsv` (one row per file: sizes, loops, materializations);
  *    - `<out>/capture/cases-cornerstones.bin`: each stone at the pipeline's size and at larger sizes, as
  *      `WordsOracle.Case`s whose suite is `<stone>/<size>`, for `FstRun` to time on every executor.
  *
@@ -183,35 +184,36 @@ object CornerstoneFst:
       val b = FstBackend.Batch(dir, sl)
       b.add(j.job)
       b.write()
-      def few(v: Set[Any]) = s"${v.size} paths"
+      def few(n: Int) = s"$n paths"
       val header = new StringBuilder
       header ++= s"// cornerstone $name: ${about(name)}\n"
-      header ++= s"// target ${j.target} ($dialect dialect), transpiled from $sl.zippy; program key ${t.key}\n"
+      header ++= s"// target ${j.target} ($dialect dialect), compiled from the optimized graph in $sl.graph; program key ${t.key}\n"
       header ++= s"// inputs, bound by position from $sl.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):\n"
-      for (w, i) <- t.consts.zipWithIndex do header ++= s"//   c.consts[$i] = \"${A.show(w)}\"\n"
-      for (v, i) <- t.lits.zipWithIndex do header ++= s"//   c.lits[$i]   = a literal, ${few(v.asInstanceOf[Set[Any]])}\n"
-      for (r, i) <- t.refs.zipWithIndex do header ++= s"//   c.refs[$i]   = P\"${r.s}\"\n"
-      for (m, i) <- t.mentions.zipWithIndex do header ++= s"//   c.mens[$i]   = S\"${m.s}\", ${few(env.spaces(m))}\n"
+      for (w, i) <- t.consts.zipWithIndex do header ++= s"//   K[$i] = \"${w.show}\"\n"
+      for (v, i) <- t.lits.zipWithIndex do header ++= s"//   L[$i] = a literal, ${few(v.paths.size)}\n"
+      for (r, i) <- t.refs.zipWithIndex do header ++= s"//   R[$i] = P\"${r.s}\"\n"
+      for (m, i) <- t.mentions.zipWithIndex do header ++= s"//   M[$i] = S\"${m.s}\", ${few(env.spaces(m).size)}\n"
       header ++= s"// value: ${j.want.size} paths\n"
-      header ++= s"// build: c++ -std=c++17 -O0 -I<repo>/cpp $sl.cc -L$$ZIPPY_FST -lzippy_fst -Wl,-rpath,$$ZIPPY_FST -o $sl\n"
+      header ++= s"// build: c++ -std=c++17 -O2 -I<repo>/cpp $sl.cc -L$$ZIPPY_FST -lzippy_fst -Wl,-rpath,$$ZIPPY_FST -o $sl\n"
       header ++= s"// run:   ./$sl $sl.dat [--crosscheck | --lib | --no-memo | --counts]\n\n"
       val src = Files.readString(b.cc.toPath)
       write(b.cc, header.toString + src)
+      write(File(dir, s"$sl.graph"), s"# cornerstone $name, target ${j.target}: the optimized operation graph of each compiled routine\n${t.graph}")
       val code = t.code
       def count(re: String) = re.r.findAllMatchIn(code).size
       Seq(name, j.target, dialect, sl, code.linesIterator.size, code.length,
-          count("(?m)^static zf::S r\\d+s?\\(.*\\{$"), count("(?m)^static zf::S f\\d+\\(.*\\{$"),
-          count("c\\.(uni|inter|sub|restrict_|raff|comp|wrap|unwrap|single|tails_union|tails_inter|range|iter_m|fold|fix)\\("),
-          t.consts.size, t.lits.size, t.mentions.size, j.want.size, t.key).mkString("\t")
+          count("(?m)^static zf::S r\\d+s?\\(.*\\{$"), count("for \\("), count("zf::mat\\(|\\.done\\(\\)|st\\.(unwrap|range)\\("),
+          t.graph.linesIterator.count(l => !l.startsWith("==")), t.consts.size, t.lits.size, t.mentions.size, j.want.size, t.key).mkString("\t")
     }
     rows ++ refused.map((t, v) => s"$name\t$t\t\t\t\t\t\t\t\t\t\t\t\trefused: $v")
 
   def main(args: Array[String]): Unit =
+    FstBackend.keepGraphs = true
     val out = File(args(0))
     val seconds = args.lift(1).map(_.toInt).getOrElse(120)
     val ids = java.util.concurrent.atomic.AtomicLong(0)
     val cases = mutable.ArrayBuffer.empty[WordsOracle.Case]
-    val index = mutable.ArrayBuffer("stone\ttarget\tdialect\tfile\tlines\tbytes\troutine_fns\tbinder_fns\tstore_ops\tconsts\tliterals\tmentions\tvalue_paths\tkey")
+    val index = mutable.ArrayBuffer("stone\ttarget\tdialect\tfile\tlines\tbytes\troutine_fns\tloops\tmaterializations\tgraph_nodes\tconsts\tliterals\tmentions\tvalue_paths\tkey")
     for s <- instances do
       caseOf(s, seconds) match
         case Left(why) => println(s"[cornerstones] ${s.name}/${s.size}: no case ($why)")

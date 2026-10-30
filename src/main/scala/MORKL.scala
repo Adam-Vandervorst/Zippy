@@ -488,7 +488,11 @@ class RecursiveOpGraph(var root: Node[(Int, Int)], val parent: Option[RecursiveO
         case Some(p) => return Some(p)
     None
 
-def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpGraph =
+/** `folds` (off for every caller but the C++ back-end, FstBackend.scala) also lowers `Fold`: a subgraph
+ *  whose slots are the group's head, the accumulator and the group's rest — head first, so a head and
+ *  an accumulator of the same name resolve to the head, as `eval`'s `pc.grown` does — and whose result
+ *  node is `FoldStep(body, Singleton(update))`.  Without it a `Fold` is refused (`MatchError`), as before. */
+def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None, folds: Boolean = false): RecursiveOpGraph =
   val g = RecursiveOpGraph(Node("Routine", r.name.s, "space", Vector()), caller, ArrayBuffer.empty)
   for (pr, i) <- r.refs.zipWithIndex do
     g.store(Node("ExtractPathRef", pr.s, "path", Vector()))
@@ -553,15 +557,24 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
           Vector(symbol),
           Vector(rest),
           templates
-        ), Some(g))
+        ), Some(g), folds)
         rog.root = Node("Iteration", symbol.s, "space", Vector(s))
         g.store(rog)
       case Space.Fixpoint(init, rec, body) =>
         // a Fixpoint subgraph: slot 0 = ExtractSpaceMention(rec) (the accumulator `cur`), the body
         // computes the next iterate; the executor saturates the union (see exec/execT "Fixpoint").
         val s = recs(init)
-        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fix"), Vector.empty, Vector(rec), body), Some(g))
+        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fix"), Vector.empty, Vector(rec), body), Some(g), folds)
         rog.root = Node("Fixpoint", rec.s, "space", Vector(s))
+        g.store(rog)
+      case Space.Fold(src, initial, acc, symbol, rest, templates, update) if folds =>
+        val s = recs(src)
+        val i = recp(initial)
+        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fold"), Vector(symbol, acc), Vector(rest),
+                                    Space.Union(templates, Space.Singleton(update))), Some(g), folds)
+        val Left(step) = rog.nodes.last: @unchecked
+        rog.nodes(rog.nodes.length - 1) = Left(step.copy(operation = "FoldStep"))
+        rog.root = Node("Fold", s"${symbol.s},${acc.s},${rest.s}", "space", Vector(s, i))
         g.store(rog)
       case Space.GroundedPS(p, f) =>
         throw NotImplementedError("grounded functions WIP")

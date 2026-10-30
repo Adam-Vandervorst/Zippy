@@ -1,415 +1,793 @@
 // cornerstone gol: one Game of Life step: `nextStep` over a live field, counting neighbours through `neigh` with Range
-// target interned4 (bytes dialect), transpiled from 06-interned4.zippy; program key 68b7f86c1f896608e64b
+// target interned4 (bytes dialect), compiled from the optimized graph in 06-interned4.graph; program key fd8b2131de048fb568c3
 // inputs, bound by position from 06-interned4.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):
-//   c.consts[0] = "00.00.00.07"
-//   c.lits[0]   = a literal, 6 paths
-//   c.lits[1]   = a literal, 7 paths
-//   c.lits[2]   = a literal, 6 paths
-//   c.mens[0]   = S"field", 3 paths
+//   K[0] = "00.00.00.07"
+//   L[0] = a literal, 6 paths
+//   L[1] = a literal, 7 paths
+//   L[2] = a literal, 6 paths
+//   M[0] = S"field", 3 paths
 // value: 3 paths
-// build: c++ -std=c++17 -O0 -I<repo>/cpp 06-interned4.cc -L$ZIPPY_FST -lzippy_fst -Wl,-rpath,$ZIPPY_FST -o 06-interned4
+// build: c++ -std=c++17 -O2 -I<repo>/cpp 06-interned4.cc -L$ZIPPY_FST -lzippy_fst -Wl,-rpath,$ZIPPY_FST -o 06-interned4
 // run:   ./06-interned4 06-interned4.dat [--crosscheck | --lib | --no-memo | --counts]
 
 #include "zippy_fst.h"
 
 namespace p0 {
-struct E1 { zf::S m0; };
-struct E2 { const zf::P* p0; zf::S m0; };
-struct E3 { const zf::P* p0; const zf::P* p1; zf::S m0; };
-struct E4 { const zf::P* p0; const zf::P* p1; const zf::P* p2; zf::S m0; };
-struct E5 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; zf::S m0; };
-struct E6 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; zf::S m0; };
-struct E7 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; zf::S m0; };
-struct E8 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; zf::S m0; };
-struct E9 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E10 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E11 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E12 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E13 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E14 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E15 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E16 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E17 { };
-struct E18 { const zf::P* p0; };
-struct E19 { const zf::P* p0; const zf::P* p1; };
-struct E20 { const zf::P* p0; const zf::P* p1; const zf::P* p2; };
-struct E21 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; };
-struct E22 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; };
-struct E23 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; };
-struct E24 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; };
-struct E25 { zf::S m0; };
-struct E26 { const zf::P* p0; zf::S m0; };
-struct E27 { const zf::P* p0; const zf::P* p1; zf::S m0; };
-struct E28 { const zf::P* p0; const zf::P* p1; const zf::P* p2; zf::S m0; };
-struct E29 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; zf::S m0; };
-struct E30 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; zf::S m0; };
-struct E31 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; zf::S m0; };
-struct E32 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; zf::S m0; };
-struct E33 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E34 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E35 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E36 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E37 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E38 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E39 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-struct E40 { const zf::P* p0; const zf::P* p1; const zf::P* p2; const zf::P* p3; const zf::P* p4; const zf::P* p5; const zf::P* p6; const zf::P* p7; };
-static zf::S r0(zf::Ctx& c, zf::S b0);
-static zf::S r1(zf::Ctx& c, const zf::P& a0, const zf::P& a1);
-static zf::S f12(zf::Ctx& c, const E12& e, const zf::P& h35, zf::S t36);
-static zf::S f11(zf::Ctx& c, const E11& e, const zf::P& h33, zf::S t34);
-static zf::S f10(zf::Ctx& c, const E10& e, const zf::P& h31, zf::S t32);
-static zf::S f9(zf::Ctx& c, const E9& e, const zf::P& h29, zf::S t30);
-static zf::S f16(zf::Ctx& c, const E16& e, const zf::P& h62, zf::S t63);
-static zf::S f15(zf::Ctx& c, const E15& e, const zf::P& h60, zf::S t61);
-static zf::S f14(zf::Ctx& c, const E14& e, const zf::P& h58, zf::S t59);
-static zf::S f13(zf::Ctx& c, const E13& e, const zf::P& h56, zf::S t57);
-static zf::S f8(zf::Ctx& c, const E8& e, const zf::P& h17, zf::S t18);
-static zf::S f7(zf::Ctx& c, const E7& e, const zf::P& h15, zf::S t16);
-static zf::S f6(zf::Ctx& c, const E6& e, const zf::P& h13, zf::S t14);
-static zf::S f5(zf::Ctx& c, const E5& e, const zf::P& h11, zf::S t12);
-static zf::S f4(zf::Ctx& c, const E4& e, const zf::P& h9, zf::S t10);
-static zf::S f3(zf::Ctx& c, const E3& e, const zf::P& h7, zf::S t8);
-static zf::S f2(zf::Ctx& c, const E2& e, const zf::P& h5, zf::S t6);
-static zf::S f1(zf::Ctx& c, const E1& e, const zf::P& h3, zf::S t4);
-static zf::S f24(zf::Ctx& c, const E24& e, const zf::P& h111, zf::S t112);
-static zf::S f23(zf::Ctx& c, const E23& e, const zf::P& h109, zf::S t110);
-static zf::S f22(zf::Ctx& c, const E22& e, const zf::P& h107, zf::S t108);
-static zf::S f21(zf::Ctx& c, const E21& e, const zf::P& h105, zf::S t106);
-static zf::S f20(zf::Ctx& c, const E20& e, const zf::P& h103, zf::S t104);
-static zf::S f19(zf::Ctx& c, const E19& e, const zf::P& h101, zf::S t102);
-static zf::S f18(zf::Ctx& c, const E18& e, const zf::P& h99, zf::S t100);
-static zf::S f17(zf::Ctx& c, const E17& e, const zf::P& h97, zf::S t98);
-static zf::S f36(zf::Ctx& c, const E36& e, const zf::P& h168, zf::S t169);
-static zf::S f35(zf::Ctx& c, const E35& e, const zf::P& h166, zf::S t167);
-static zf::S f34(zf::Ctx& c, const E34& e, const zf::P& h164, zf::S t165);
-static zf::S f33(zf::Ctx& c, const E33& e, const zf::P& h162, zf::S t163);
-static zf::S f40(zf::Ctx& c, const E40& e, const zf::P& h195, zf::S t196);
-static zf::S f39(zf::Ctx& c, const E39& e, const zf::P& h193, zf::S t194);
-static zf::S f38(zf::Ctx& c, const E38& e, const zf::P& h191, zf::S t192);
-static zf::S f37(zf::Ctx& c, const E37& e, const zf::P& h189, zf::S t190);
-static zf::S f32(zf::Ctx& c, const E32& e, const zf::P& h150, zf::S t151);
-static zf::S f31(zf::Ctx& c, const E31& e, const zf::P& h148, zf::S t149);
-static zf::S f30(zf::Ctx& c, const E30& e, const zf::P& h146, zf::S t147);
-static zf::S f29(zf::Ctx& c, const E29& e, const zf::P& h144, zf::S t145);
-static zf::S f28(zf::Ctx& c, const E28& e, const zf::P& h142, zf::S t143);
-static zf::S f27(zf::Ctx& c, const E27& e, const zf::P& h140, zf::S t141);
-static zf::S f26(zf::Ctx& c, const E26& e, const zf::P& h138, zf::S t139);
-static zf::S f25(zf::Ctx& c, const E25& e, const zf::P& h136, zf::S t137);
-static zf::S f12(zf::Ctx& c, const E12& e, const zf::P& h35, zf::S t36) {
-  zf::P p37 = zf::Ctx::cat((*e.p4), (*e.p5));
-  zf::P p38 = zf::Ctx::cat(p37, (*e.p6));
-  zf::P p39 = zf::Ctx::cat(p38, (*e.p7));
-  zf::P p40 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p41 = zf::Ctx::cat(p40, (*e.p2));
-  zf::P p42 = zf::Ctx::cat(p41, (*e.p3));
-  zf::P p43 = zf::Ctx::cat(p39, p42);
-  zf::S s44 = c.single(p43);
-  return s44;
+static zf::S r0(zf::Rt& rt, const zf::Path& a0, const zf::Path& a1);
+static zf::S r0(zf::Rt& rt, const zf::Path& a0, const zf::Path& a1) {
+  zf::Store& st = rt.st;
+  const zf::Path* K = rt.consts.data();
+  const zf::S* L = rt.lits.data();
+  zf::Frame fr(rt);
+  zf::Key k332(-1);
+  k332.add(a0);
+  k332.add(a1);
+  zf::S res333;
+  if (rt.look(k332, res333)) return res333;
+  const zf::S s334 = st.unwrap(L[0], a0);
+  const zf::S s335 = st.unwrap(L[0], a1);
+  const zf::S s336 = st.unwrap(L[1], a1);
+  const zf::S s337 = st.unwrap(L[2], a1);
+  const zf::S s338 = st.unwrap(L[1], a0);
+  const zf::S s339 = st.unwrap(L[2], a0);
+  res333 = zf::mat(st, zf::sub(zf::union_of({zf::mat(st, zf::cat(zf::base(s334), s335)), zf::mat(st, zf::cat(zf::base(s334), s336)), zf::mat(st, zf::cat(zf::base(s334), s337)), zf::mat(st, zf::cat(zf::base(s338), s335)), zf::mat(st, zf::cat(zf::base(s338), s336)), zf::mat(st, zf::cat(zf::base(s338), s337)), zf::mat(st, zf::cat(zf::base(s339), s335)), zf::mat(st, zf::cat(zf::base(s339), s336)), zf::mat(st, zf::cat(zf::base(s339), s337))}), zf::wrap(zf::single(st, a1), a0)));
+  rt.keep(k332, res333);
+  return res333;
 }
-static zf::S f11(zf::Ctx& c, const E11& e, const zf::P& h33, zf::S t34) {
-  const E12 e45 = E12{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s46 = c.iter_m(13, t34, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h35, zf::S t36) -> zf::S { return f12(c, e45, h35, t36); });
-  return s46;
-}
-static zf::S f10(zf::Ctx& c, const E10& e, const zf::P& h31, zf::S t32) {
-  const E11 e47 = E11{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s48 = c.iter_m(12, t32, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h33, zf::S t34) -> zf::S { return f11(c, e47, h33, t34); });
-  return s48;
-}
-static zf::S f9(zf::Ctx& c, const E9& e, const zf::P& h29, zf::S t30) {
-  const E10 e49 = E10{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s50 = c.iter_m(11, t30, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h31, zf::S t32) -> zf::S { return f10(c, e49, h31, t32); });
-  return s50;
-}
-static zf::S f16(zf::Ctx& c, const E16& e, const zf::P& h62, zf::S t63) {
-  zf::P p64 = zf::Ctx::cat((*e.p4), (*e.p5));
-  zf::P p65 = zf::Ctx::cat(p64, (*e.p6));
-  zf::P p66 = zf::Ctx::cat(p65, (*e.p7));
-  zf::P p67 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p68 = zf::Ctx::cat(p67, (*e.p2));
-  zf::P p69 = zf::Ctx::cat(p68, (*e.p3));
-  zf::P p70 = zf::Ctx::cat(p66, p69);
-  zf::S s71 = c.single(p70);
-  return s71;
-}
-static zf::S f15(zf::Ctx& c, const E15& e, const zf::P& h60, zf::S t61) {
-  const E16 e72 = E16{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s73 = c.iter_m(17, t61, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h62, zf::S t63) -> zf::S { return f16(c, e72, h62, t63); });
-  return s73;
-}
-static zf::S f14(zf::Ctx& c, const E14& e, const zf::P& h58, zf::S t59) {
-  const E15 e74 = E15{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s75 = c.iter_m(16, t59, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h60, zf::S t61) -> zf::S { return f15(c, e74, h60, t61); });
-  return s75;
-}
-static zf::S f13(zf::Ctx& c, const E13& e, const zf::P& h56, zf::S t57) {
-  const E14 e76 = E14{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s77 = c.iter_m(15, t57, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h58, zf::S t59) -> zf::S { return f14(c, e76, h58, t59); });
-  return s77;
-}
-static zf::S f8(zf::Ctx& c, const E8& e, const zf::P& h17, zf::S t18) {
-  zf::P p19 = zf::Ctx::cat((*e.p3), (*e.p4));
-  zf::P p20 = zf::Ctx::cat(p19, (*e.p5));
-  zf::P p21 = zf::Ctx::cat(p20, (*e.p6));
-  zf::P p22 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p23 = zf::Ctx::cat(p22, (*e.p2));
-  zf::P p24 = zf::Ctx::cat(p23, h17);
-  zf::S s25 = r1(c, p21, p24);
-  zf::S s26 = c.unwrap(e.m0, c.consts[0]);
-  zf::S s27 = c.inter(s25, s26);
-  zf::S s28 = c.range(s27, 2, 3);
-  const E9 e51 = E9{&(*e.p0), &(*e.p1), &(*e.p2), &h17, &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6)};
-  zf::S s52 = c.iter_m(10, s28, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &h17}, [&](const zf::P& h29, zf::S t30) -> zf::S { return f9(c, e51, h29, t30); });
-  zf::S s53 = r1(c, p21, p24);
-  zf::S s54 = c.inter(s53, s26);
-  zf::S s55 = c.range(s54, 3, 4);
-  const E13 e78 = E13{&(*e.p0), &(*e.p1), &(*e.p2), &h17, &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6)};
-  zf::S s79 = c.iter_m(14, s55, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &h17}, [&](const zf::P& h56, zf::S t57) -> zf::S { return f13(c, e78, h56, t57); });
-  zf::S s80 = c.sub(s52, s79);
-  return s80;
-}
-static zf::S f7(zf::Ctx& c, const E7& e, const zf::P& h15, zf::S t16) {
-  const E8 e81 = E8{&(*e.p0), &(*e.p1), &h15, &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), e.m0};
-  zf::S s82 = c.iter_m(9, t16, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &h15}, [&](const zf::P& h17, zf::S t18) -> zf::S { return f8(c, e81, h17, t18); });
-  return s82;
-}
-static zf::S f6(zf::Ctx& c, const E6& e, const zf::P& h13, zf::S t14) {
-  const E7 e83 = E7{&(*e.p0), &h13, &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), e.m0};
-  zf::S s84 = c.iter_m(8, t14, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &h13}, [&](const zf::P& h15, zf::S t16) -> zf::S { return f7(c, e83, h15, t16); });
-  return s84;
-}
-static zf::S f5(zf::Ctx& c, const E5& e, const zf::P& h11, zf::S t12) {
-  const E6 e85 = E6{&h11, &(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), e.m0};
-  zf::S s86 = c.iter_m(7, t12, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &h11}, [&](const zf::P& h13, zf::S t14) -> zf::S { return f6(c, e85, h13, t14); });
-  return s86;
-}
-static zf::S f4(zf::Ctx& c, const E4& e, const zf::P& h9, zf::S t10) {
-  const E5 e87 = E5{&(*e.p0), &(*e.p1), &(*e.p2), &h9, e.m0};
-  zf::S s88 = c.iter_m(6, t10, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &h9}, [&](const zf::P& h11, zf::S t12) -> zf::S { return f5(c, e87, h11, t12); });
-  return s88;
-}
-static zf::S f3(zf::Ctx& c, const E3& e, const zf::P& h7, zf::S t8) {
-  const E4 e89 = E4{&(*e.p0), &(*e.p1), &h7, e.m0};
-  zf::S s90 = c.iter_m(5, t8, {e.m0}, {&(*e.p0), &(*e.p1), &h7}, [&](const zf::P& h9, zf::S t10) -> zf::S { return f4(c, e89, h9, t10); });
-  return s90;
-}
-static zf::S f2(zf::Ctx& c, const E2& e, const zf::P& h5, zf::S t6) {
-  const E3 e91 = E3{&(*e.p0), &h5, e.m0};
-  zf::S s92 = c.iter_m(4, t6, {e.m0}, {&(*e.p0), &h5}, [&](const zf::P& h7, zf::S t8) -> zf::S { return f3(c, e91, h7, t8); });
-  return s92;
-}
-static zf::S f1(zf::Ctx& c, const E1& e, const zf::P& h3, zf::S t4) {
-  const E2 e93 = E2{&h3, e.m0};
-  zf::S s94 = c.iter_m(3, t4, {e.m0}, {&h3}, [&](const zf::P& h5, zf::S t6) -> zf::S { return f2(c, e93, h5, t6); });
-  return s94;
-}
-static zf::S f24(zf::Ctx& c, const E24& e, const zf::P& h111, zf::S t112) {
-  zf::P p113 = zf::Ctx::cat((*e.p1), (*e.p2));
-  zf::P p114 = zf::Ctx::cat(p113, (*e.p3));
-  zf::P p115 = zf::Ctx::cat(p114, (*e.p4));
-  zf::P p116 = zf::Ctx::cat((*e.p5), (*e.p6));
-  zf::P p117 = zf::Ctx::cat(p116, (*e.p0));
-  zf::P p118 = zf::Ctx::cat(p117, h111);
-  zf::S s119 = r1(c, p115, p118);
-  return s119;
-}
-static zf::S f23(zf::Ctx& c, const E23& e, const zf::P& h109, zf::S t110) {
-  const E24 e120 = E24{&h109, &(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5)};
-  zf::S s121 = c.iter_m(25, t110, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &h109}, [&](const zf::P& h111, zf::S t112) -> zf::S { return f24(c, e120, h111, t112); });
-  return s121;
-}
-static zf::S f22(zf::Ctx& c, const E22& e, const zf::P& h107, zf::S t108) {
-  const E23 e122 = E23{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &h107};
-  zf::S s123 = c.iter_m(24, t108, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &h107}, [&](const zf::P& h109, zf::S t110) -> zf::S { return f23(c, e122, h109, t110); });
-  return s123;
-}
-static zf::S f21(zf::Ctx& c, const E21& e, const zf::P& h105, zf::S t106) {
-  const E22 e124 = E22{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &h105};
-  zf::S s125 = c.iter_m(23, t106, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &h105}, [&](const zf::P& h107, zf::S t108) -> zf::S { return f22(c, e124, h107, t108); });
-  return s125;
-}
-static zf::S f20(zf::Ctx& c, const E20& e, const zf::P& h103, zf::S t104) {
-  const E21 e126 = E21{&(*e.p0), &(*e.p1), &(*e.p2), &h103};
-  zf::S s127 = c.iter_m(22, t104, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &h103}, [&](const zf::P& h105, zf::S t106) -> zf::S { return f21(c, e126, h105, t106); });
-  return s127;
-}
-static zf::S f19(zf::Ctx& c, const E19& e, const zf::P& h101, zf::S t102) {
-  const E20 e128 = E20{&(*e.p0), &(*e.p1), &h101};
-  zf::S s129 = c.iter_m(21, t102, {}, {&(*e.p0), &(*e.p1), &h101}, [&](const zf::P& h103, zf::S t104) -> zf::S { return f20(c, e128, h103, t104); });
-  return s129;
-}
-static zf::S f18(zf::Ctx& c, const E18& e, const zf::P& h99, zf::S t100) {
-  const E19 e130 = E19{&(*e.p0), &h99};
-  zf::S s131 = c.iter_m(20, t100, {}, {&(*e.p0), &h99}, [&](const zf::P& h101, zf::S t102) -> zf::S { return f19(c, e130, h101, t102); });
-  return s131;
-}
-static zf::S f17(zf::Ctx& c, const E17& e, const zf::P& h97, zf::S t98) {
-  const E18 e132 = E18{&h97};
-  zf::S s133 = c.iter_m(19, t98, {}, {&h97}, [&](const zf::P& h99, zf::S t100) -> zf::S { return f18(c, e132, h99, t100); });
-  return s133;
-}
-static zf::S f36(zf::Ctx& c, const E36& e, const zf::P& h168, zf::S t169) {
-  zf::P p170 = zf::Ctx::cat((*e.p4), (*e.p5));
-  zf::P p171 = zf::Ctx::cat(p170, (*e.p6));
-  zf::P p172 = zf::Ctx::cat(p171, (*e.p7));
-  zf::P p173 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p174 = zf::Ctx::cat(p173, (*e.p2));
-  zf::P p175 = zf::Ctx::cat(p174, (*e.p3));
-  zf::P p176 = zf::Ctx::cat(p172, p175);
-  zf::S s177 = c.single(p176);
-  return s177;
-}
-static zf::S f35(zf::Ctx& c, const E35& e, const zf::P& h166, zf::S t167) {
-  const E36 e178 = E36{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s179 = c.iter_m(37, t167, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h168, zf::S t169) -> zf::S { return f36(c, e178, h168, t169); });
-  return s179;
-}
-static zf::S f34(zf::Ctx& c, const E34& e, const zf::P& h164, zf::S t165) {
-  const E35 e180 = E35{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s181 = c.iter_m(36, t165, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h166, zf::S t167) -> zf::S { return f35(c, e180, h166, t167); });
-  return s181;
-}
-static zf::S f33(zf::Ctx& c, const E33& e, const zf::P& h162, zf::S t163) {
-  const E34 e182 = E34{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s183 = c.iter_m(35, t163, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h164, zf::S t165) -> zf::S { return f34(c, e182, h164, t165); });
-  return s183;
-}
-static zf::S f40(zf::Ctx& c, const E40& e, const zf::P& h195, zf::S t196) {
-  zf::P p197 = zf::Ctx::cat((*e.p4), (*e.p5));
-  zf::P p198 = zf::Ctx::cat(p197, (*e.p6));
-  zf::P p199 = zf::Ctx::cat(p198, (*e.p7));
-  zf::P p200 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p201 = zf::Ctx::cat(p200, (*e.p2));
-  zf::P p202 = zf::Ctx::cat(p201, (*e.p3));
-  zf::P p203 = zf::Ctx::cat(p199, p202);
-  zf::S s204 = c.single(p203);
-  return s204;
-}
-static zf::S f39(zf::Ctx& c, const E39& e, const zf::P& h193, zf::S t194) {
-  const E40 e205 = E40{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s206 = c.iter_m(41, t194, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h195, zf::S t196) -> zf::S { return f40(c, e205, h195, t196); });
-  return s206;
-}
-static zf::S f38(zf::Ctx& c, const E38& e, const zf::P& h191, zf::S t192) {
-  const E39 e207 = E39{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s208 = c.iter_m(40, t192, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h193, zf::S t194) -> zf::S { return f39(c, e207, h193, t194); });
-  return s208;
-}
-static zf::S f37(zf::Ctx& c, const E37& e, const zf::P& h189, zf::S t190) {
-  const E38 e209 = E38{&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)};
-  zf::S s210 = c.iter_m(39, t190, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &(*e.p7)}, [&](const zf::P& h191, zf::S t192) -> zf::S { return f38(c, e209, h191, t192); });
-  return s210;
-}
-static zf::S f32(zf::Ctx& c, const E32& e, const zf::P& h150, zf::S t151) {
-  zf::P p152 = zf::Ctx::cat((*e.p3), (*e.p4));
-  zf::P p153 = zf::Ctx::cat(p152, (*e.p5));
-  zf::P p154 = zf::Ctx::cat(p153, (*e.p6));
-  zf::P p155 = zf::Ctx::cat((*e.p0), (*e.p1));
-  zf::P p156 = zf::Ctx::cat(p155, (*e.p2));
-  zf::P p157 = zf::Ctx::cat(p156, h150);
-  zf::S s158 = r1(c, p154, p157);
-  zf::S s159 = c.unwrap(e.m0, c.consts[0]);
-  zf::S s160 = c.inter(s158, s159);
-  zf::S s161 = c.range(s160, 3, 4);
-  const E33 e184 = E33{&(*e.p0), &(*e.p1), &(*e.p2), &h150, &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6)};
-  zf::S s185 = c.iter_m(34, s161, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &h150}, [&](const zf::P& h162, zf::S t163) -> zf::S { return f33(c, e184, h162, t163); });
-  zf::S s186 = r1(c, p154, p157);
-  zf::S s187 = c.inter(s186, s159);
-  zf::S s188 = c.range(s187, 4, 5);
-  const E37 e211 = E37{&(*e.p0), &(*e.p1), &(*e.p2), &h150, &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6)};
-  zf::S s212 = c.iter_m(38, s188, {}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &(*e.p6), &h150}, [&](const zf::P& h189, zf::S t190) -> zf::S { return f37(c, e211, h189, t190); });
-  zf::S s213 = c.sub(s185, s212);
-  return s213;
-}
-static zf::S f31(zf::Ctx& c, const E31& e, const zf::P& h148, zf::S t149) {
-  const E32 e214 = E32{&(*e.p0), &(*e.p1), &h148, &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), e.m0};
-  zf::S s215 = c.iter_m(33, t149, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &(*e.p5), &h148}, [&](const zf::P& h150, zf::S t151) -> zf::S { return f32(c, e214, h150, t151); });
-  return s215;
-}
-static zf::S f30(zf::Ctx& c, const E30& e, const zf::P& h146, zf::S t147) {
-  const E31 e216 = E31{&(*e.p0), &h146, &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), e.m0};
-  zf::S s217 = c.iter_m(32, t147, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &(*e.p4), &h146}, [&](const zf::P& h148, zf::S t149) -> zf::S { return f31(c, e216, h148, t149); });
-  return s217;
-}
-static zf::S f29(zf::Ctx& c, const E29& e, const zf::P& h144, zf::S t145) {
-  const E30 e218 = E30{&h144, &(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), e.m0};
-  zf::S s219 = c.iter_m(31, t145, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &(*e.p3), &h144}, [&](const zf::P& h146, zf::S t147) -> zf::S { return f30(c, e218, h146, t147); });
-  return s219;
-}
-static zf::S f28(zf::Ctx& c, const E28& e, const zf::P& h142, zf::S t143) {
-  const E29 e220 = E29{&(*e.p0), &(*e.p1), &(*e.p2), &h142, e.m0};
-  zf::S s221 = c.iter_m(30, t143, {e.m0}, {&(*e.p0), &(*e.p1), &(*e.p2), &h142}, [&](const zf::P& h144, zf::S t145) -> zf::S { return f29(c, e220, h144, t145); });
-  return s221;
-}
-static zf::S f27(zf::Ctx& c, const E27& e, const zf::P& h140, zf::S t141) {
-  const E28 e222 = E28{&(*e.p0), &(*e.p1), &h140, e.m0};
-  zf::S s223 = c.iter_m(29, t141, {e.m0}, {&(*e.p0), &(*e.p1), &h140}, [&](const zf::P& h142, zf::S t143) -> zf::S { return f28(c, e222, h142, t143); });
-  return s223;
-}
-static zf::S f26(zf::Ctx& c, const E26& e, const zf::P& h138, zf::S t139) {
-  const E27 e224 = E27{&(*e.p0), &h138, e.m0};
-  zf::S s225 = c.iter_m(28, t139, {e.m0}, {&(*e.p0), &h138}, [&](const zf::P& h140, zf::S t141) -> zf::S { return f27(c, e224, h140, t141); });
-  return s225;
-}
-static zf::S f25(zf::Ctx& c, const E25& e, const zf::P& h136, zf::S t137) {
-  const E26 e226 = E26{&h136, e.m0};
-  zf::S s227 = c.iter_m(27, t137, {e.m0}, {&h136}, [&](const zf::P& h138, zf::S t139) -> zf::S { return f26(c, e226, h138, t139); });
-  return s227;
-}
-static zf::S r0(zf::Ctx& c, zf::S b0) {
-  zf::Frame fr(c);
-  zf::S m; if (c.look(1, {b0}, {}, m)) return m;
-  zf::S s2 = c.unwrap(b0, c.consts[0]);
-  const E1 e95 = E1{b0};
-  zf::S s96 = c.iter_m(2, s2, {b0}, {}, [&](const zf::P& h3, zf::S t4) -> zf::S { return f1(c, e95, h3, t4); });
-  const E17 e134 = E17{};
-  zf::S s135 = c.iter_m(18, s2, {}, {}, [&](const zf::P& h97, zf::S t98) -> zf::S { return f17(c, e134, h97, t98); });
-  const E25 e228 = E25{b0};
-  zf::S s229 = c.iter_m(26, s135, {b0}, {}, [&](const zf::P& h136, zf::S t137) -> zf::S { return f25(c, e228, h136, t137); });
-  zf::S s230 = c.uni(s96, s229);
-  zf::S s231 = c.wrap(s230, c.consts[0]);
-  return c.keep(s231);
-}
-static zf::S r1(zf::Ctx& c, const zf::P& a0, const zf::P& a1) {
-  zf::Frame fr(c);
-  zf::S m; if (c.look(42, {}, {&a0, &a1}, m)) return m;
-  zf::S s232 = c.unwrap(c.lits[0], a0);
-  zf::S s233 = c.unwrap(c.lits[0], a1);
-  zf::S s234 = c.comp(s232, s233);
-  zf::S s235 = c.unwrap(c.lits[1], a1);
-  zf::S s236 = c.comp(s232, s235);
-  zf::S s237 = c.uni(s234, s236);
-  zf::S s238 = c.unwrap(c.lits[2], a1);
-  zf::S s239 = c.comp(s232, s238);
-  zf::S s240 = c.uni(s237, s239);
-  zf::S s241 = c.unwrap(c.lits[1], a0);
-  zf::S s242 = c.comp(s241, s233);
-  zf::S s243 = c.uni(s240, s242);
-  zf::S s244 = c.comp(s241, s235);
-  zf::S s245 = c.uni(s243, s244);
-  zf::S s246 = c.comp(s241, s238);
-  zf::S s247 = c.uni(s245, s246);
-  zf::S s248 = c.unwrap(c.lits[2], a0);
-  zf::S s249 = c.comp(s248, s233);
-  zf::S s250 = c.uni(s247, s249);
-  zf::S s251 = c.comp(s248, s235);
-  zf::S s252 = c.uni(s250, s251);
-  zf::S s253 = c.comp(s248, s238);
-  zf::S s254 = c.uni(s252, s253);
-  zf::S s255 = c.single(a0);
-  zf::S s256 = c.single(a1);
-  zf::S s257 = c.comp(s255, s256);
-  zf::S s258 = c.sub(s254, s257);
-  return c.keep(s258);
-}
-zf::S run(zf::Ctx& c) {
-  zf::S s1 = r0(c, c.mens[0]);
-  return s1;
+zf::S run(zf::Rt& rt) {
+  zf::Store& st = rt.st;
+  const zf::Path* K = rt.consts.data();
+  const zf::S* L = rt.lits.data();
+  const zf::Path* R = rt.refs.data();
+  const zf::S* M = rt.mens.data();
+  const zf::S s2 = st.unwrap(M[0], K[0]);
+  zf::S s1;
+  {
+    zf::Acc acc6(st);
+    for (zf::Arcs it3(st, s2); it3.next();) {
+      rt.tick();
+      const zf::Label h4 = it3.label;
+      const zf::S t5 = it3.target;
+      const zf::Path hp51 = zf::Path::one(h4);
+      zf::S s8;
+      zf::Key k131(11582014);
+      k131.add(-1731261620);
+      k131.add(t5);
+      k131.add(hp51);
+      k131.add(s2);
+      if (!rt.look(k131, s8)) {
+        zf::Acc acc12(st);
+        for (zf::Arcs it9(st, t5); it9.next();) {
+          rt.tick();
+          const zf::Label h10 = it9.label;
+          const zf::S t11 = it9.target;
+          const zf::Path hp52 = zf::Path::one(h10);
+          const zf::Path p53 = zf::Path::cat(hp51, hp52);
+          zf::S s14;
+          zf::Key k130(-1692107280);
+          k130.add(562311488);
+          k130.add(t11);
+          k130.add(p53);
+          k130.add(s2);
+          if (!rt.look(k130, s14)) {
+            zf::Acc acc18(st);
+            for (zf::Arcs it15(st, t11); it15.next();) {
+              rt.tick();
+              const zf::Label h16 = it15.label;
+              const zf::S t17 = it15.target;
+              const zf::Path hp54 = zf::Path::one(h16);
+              const zf::Path p55 = zf::Path::cat(p53, hp54);
+              zf::S s20;
+              zf::Key k129(335621916);
+              k129.add(-1689433124);
+              k129.add(t17);
+              k129.add(p55);
+              k129.add(s2);
+              if (!rt.look(k129, s20)) {
+                zf::Acc acc24(st);
+                for (zf::Arcs it21(st, t17); it21.next();) {
+                  rt.tick();
+                  const zf::Label h22 = it21.label;
+                  const zf::S t23 = it21.target;
+                  const zf::Path hp56 = zf::Path::one(h22);
+                  const zf::Path p57 = zf::Path::cat(p55, hp56);
+                  zf::S s26;
+                  zf::Key k128(1986796713);
+                  k128.add(-733666776);
+                  k128.add(t23);
+                  k128.add(p57);
+                  k128.add(s2);
+                  if (!rt.look(k128, s26)) {
+                    zf::Acc acc30(st);
+                    for (zf::Arcs it27(st, t23); it27.next();) {
+                      rt.tick();
+                      const zf::Label h28 = it27.label;
+                      const zf::S t29 = it27.target;
+                      const zf::Path hp58 = zf::Path::one(h28);
+                      zf::S s32;
+                      zf::Key k127(-347353406);
+                      k127.add(2119168807);
+                      k127.add(t29);
+                      k127.add(hp58);
+                      k127.add(p57);
+                      k127.add(s2);
+                      if (!rt.look(k127, s32)) {
+                        zf::Acc acc36(st);
+                        for (zf::Arcs it33(st, t29); it33.next();) {
+                          rt.tick();
+                          const zf::Label h34 = it33.label;
+                          const zf::S t35 = it33.target;
+                          const zf::Path hp59 = zf::Path::one(h34);
+                          const zf::Path p60 = zf::Path::cat(hp58, hp59);
+                          zf::S s38;
+                          zf::Key k126(1623119617);
+                          k126.add(-1676979643);
+                          k126.add(t35);
+                          k126.add(p60);
+                          k126.add(p57);
+                          k126.add(s2);
+                          if (!rt.look(k126, s38)) {
+                            zf::Acc acc42(st);
+                            for (zf::Arcs it39(st, t35); it39.next();) {
+                              rt.tick();
+                              const zf::Label h40 = it39.label;
+                              const zf::S t41 = it39.target;
+                              const zf::Path hp61 = zf::Path::one(h40);
+                              const zf::Path p62 = zf::Path::cat(p60, hp61);
+                              zf::S s44;
+                              zf::Key k125(-2094506966);
+                              k125.add(1690156863);
+                              k125.add(t41);
+                              k125.add(p62);
+                              k125.add(p57);
+                              k125.add(s2);
+                              if (!rt.look(k125, s44)) {
+                                zf::Acc acc48(st);
+                                for (zf::Arcs it45(st, t41); it45.next();) {
+                                  rt.tick();
+                                  const zf::Label h46 = it45.label;
+                                  const zf::S t47 = it45.target;
+                                  const zf::Path hp63 = zf::Path::one(h46);
+                                  const zf::Path p64 = zf::Path::cat(p62, hp63);
+                                  const zf::S s65 = r0(rt, p57, p64);
+                                  const zf::S s66 = zf::mat(st, zf::inter(zf::base(s65), zf::base(s2)));
+                                  const zf::S s67 = st.range(s66, 2, 3);
+                                  const zf::Path p91 = zf::Path::cat(p57, p64);
+                                  zf::S s50;
+                                  zf::Key k95(-1595202942);
+                                  k95.add(-1349321888);
+                                  k95.add(s67);
+                                  k95.add(p91);
+                                  if (!rt.look(k95, s50)) {
+                                    zf::Acc acc71(st);
+                                    for (zf::Arcs it68(st, s67); it68.next();) {
+                                      rt.tick();
+                                      const zf::Label h69 = it68.label;
+                                      const zf::S t70 = it68.target;
+                                      zf::S s73;
+                                      zf::Key k94(1510112278);
+                                      k94.add(-1385678831);
+                                      k94.add(t70);
+                                      k94.add(p91);
+                                      if (!rt.look(k94, s73)) {
+                                        zf::Acc acc77(st);
+                                        for (zf::Arcs it74(st, t70); it74.next();) {
+                                          rt.tick();
+                                          const zf::Label h75 = it74.label;
+                                          const zf::S t76 = it74.target;
+                                          zf::S s79;
+                                          zf::Key k93(-803418817);
+                                          k93.add(-1802641292);
+                                          k93.add(t76);
+                                          k93.add(p91);
+                                          if (!rt.look(k93, s79)) {
+                                            zf::Acc acc83(st);
+                                            for (zf::Arcs it80(st, t76); it80.next();) {
+                                              rt.tick();
+                                              const zf::Label h81 = it80.label;
+                                              const zf::S t82 = it80.target;
+                                              zf::S s85;
+                                              zf::Key k92(115991780);
+                                              k92.add(-1055761811);
+                                              k92.add(t82);
+                                              k92.add(p91);
+                                              if (!rt.look(k92, s85)) {
+                                                zf::Acc acc89(st);
+                                                for (zf::Arcs it86(st, t82); it86.next();) {
+                                                rt.tick();
+                                                const zf::Label h87 = it86.label;
+                                                const zf::S t88 = it86.target;
+                                                const zf::S r90 = zf::mat(st, zf::single(st, p91));
+                                                acc89.add(r90);
+                                                }
+                                                s85 = acc89.done();
+                                                rt.keep(k92, s85);
+                                              }
+                                              const zf::S r84 = s85;
+                                              acc83.add(r84);
+                                            }
+                                            s79 = acc83.done();
+                                            rt.keep(k93, s79);
+                                          }
+                                          const zf::S r78 = s79;
+                                          acc77.add(r78);
+                                        }
+                                        s73 = acc77.done();
+                                        rt.keep(k94, s73);
+                                      }
+                                      const zf::S r72 = s73;
+                                      acc71.add(r72);
+                                    }
+                                    s50 = acc71.done();
+                                    rt.keep(k95, s50);
+                                  }
+                                  const zf::S s97 = st.range(s66, 3, 4);
+                                  zf::S s96;
+                                  zf::Key k124(636086250);
+                                  k124.add(231993362);
+                                  k124.add(s97);
+                                  k124.add(p91);
+                                  if (!rt.look(k124, s96)) {
+                                    zf::Acc acc101(st);
+                                    for (zf::Arcs it98(st, s97); it98.next();) {
+                                      rt.tick();
+                                      const zf::Label h99 = it98.label;
+                                      const zf::S t100 = it98.target;
+                                      zf::S s103;
+                                      zf::Key k123(-1472732020);
+                                      k123.add(418655975);
+                                      k123.add(t100);
+                                      k123.add(p91);
+                                      if (!rt.look(k123, s103)) {
+                                        zf::Acc acc107(st);
+                                        for (zf::Arcs it104(st, t100); it104.next();) {
+                                          rt.tick();
+                                          const zf::Label h105 = it104.label;
+                                          const zf::S t106 = it104.target;
+                                          zf::S s109;
+                                          zf::Key k122(-1389671835);
+                                          k122.add(1525420291);
+                                          k122.add(t106);
+                                          k122.add(p91);
+                                          if (!rt.look(k122, s109)) {
+                                            zf::Acc acc113(st);
+                                            for (zf::Arcs it110(st, t106); it110.next();) {
+                                              rt.tick();
+                                              const zf::Label h111 = it110.label;
+                                              const zf::S t112 = it110.target;
+                                              zf::S s115;
+                                              zf::Key k121(115991780);
+                                              k121.add(-1055761811);
+                                              k121.add(t112);
+                                              k121.add(p91);
+                                              if (!rt.look(k121, s115)) {
+                                                zf::Acc acc119(st);
+                                                for (zf::Arcs it116(st, t112); it116.next();) {
+                                                rt.tick();
+                                                const zf::Label h117 = it116.label;
+                                                const zf::S t118 = it116.target;
+                                                const zf::S r120 = zf::mat(st, zf::single(st, p91));
+                                                acc119.add(r120);
+                                                }
+                                                s115 = acc119.done();
+                                                rt.keep(k121, s115);
+                                              }
+                                              const zf::S r114 = s115;
+                                              acc113.add(r114);
+                                            }
+                                            s109 = acc113.done();
+                                            rt.keep(k122, s109);
+                                          }
+                                          const zf::S r108 = s109;
+                                          acc107.add(r108);
+                                        }
+                                        s103 = acc107.done();
+                                        rt.keep(k123, s103);
+                                      }
+                                      const zf::S r102 = s103;
+                                      acc101.add(r102);
+                                    }
+                                    s96 = acc101.done();
+                                    rt.keep(k124, s96);
+                                  }
+                                  const zf::S r49 = zf::mat(st, zf::sub(zf::base(s50), zf::base(s96)));
+                                  acc48.add(r49);
+                                }
+                                s44 = acc48.done();
+                                rt.keep(k125, s44);
+                              }
+                              const zf::S r43 = s44;
+                              acc42.add(r43);
+                            }
+                            s38 = acc42.done();
+                            rt.keep(k126, s38);
+                          }
+                          const zf::S r37 = s38;
+                          acc36.add(r37);
+                        }
+                        s32 = acc36.done();
+                        rt.keep(k127, s32);
+                      }
+                      const zf::S r31 = s32;
+                      acc30.add(r31);
+                    }
+                    s26 = acc30.done();
+                    rt.keep(k128, s26);
+                  }
+                  const zf::S r25 = s26;
+                  acc24.add(r25);
+                }
+                s20 = acc24.done();
+                rt.keep(k129, s20);
+              }
+              const zf::S r19 = s20;
+              acc18.add(r19);
+            }
+            s14 = acc18.done();
+            rt.keep(k130, s14);
+          }
+          const zf::S r13 = s14;
+          acc12.add(r13);
+        }
+        s8 = acc12.done();
+        rt.keep(k131, s8);
+      }
+      const zf::S r7 = s8;
+      acc6.add(r7);
+    }
+    s1 = acc6.done();
+  }
+  zf::S s133;
+  {
+    zf::Acc acc137(st);
+    for (zf::Arcs it134(st, s2); it134.next();) {
+      rt.tick();
+      const zf::Label h135 = it134.label;
+      const zf::S t136 = it134.target;
+      const zf::Path hp181 = zf::Path::one(h135);
+      zf::S s139;
+      zf::Key k202(-1969839952);
+      k202.add(-521283271);
+      k202.add(t136);
+      k202.add(hp181);
+      if (!rt.look(k202, s139)) {
+        zf::Acc acc143(st);
+        for (zf::Arcs it140(st, t136); it140.next();) {
+          rt.tick();
+          const zf::Label h141 = it140.label;
+          const zf::S t142 = it140.target;
+          const zf::Path hp182 = zf::Path::one(h141);
+          const zf::Path p183 = zf::Path::cat(hp181, hp182);
+          zf::S s145;
+          zf::Key k201(-255135649);
+          k201.add(-470634083);
+          k201.add(t142);
+          k201.add(p183);
+          if (!rt.look(k201, s145)) {
+            zf::Acc acc149(st);
+            for (zf::Arcs it146(st, t142); it146.next();) {
+              rt.tick();
+              const zf::Label h147 = it146.label;
+              const zf::S t148 = it146.target;
+              const zf::Path hp184 = zf::Path::one(h147);
+              const zf::Path p185 = zf::Path::cat(p183, hp184);
+              zf::S s151;
+              zf::Key k200(1324320713);
+              k200.add(-2067615095);
+              k200.add(t148);
+              k200.add(p185);
+              if (!rt.look(k200, s151)) {
+                zf::Acc acc155(st);
+                for (zf::Arcs it152(st, t148); it152.next();) {
+                  rt.tick();
+                  const zf::Label h153 = it152.label;
+                  const zf::S t154 = it152.target;
+                  const zf::Path hp186 = zf::Path::one(h153);
+                  const zf::Path p187 = zf::Path::cat(p185, hp186);
+                  zf::S s157;
+                  zf::Key k199(383012868);
+                  k199.add(-1890401549);
+                  k199.add(t154);
+                  k199.add(p187);
+                  if (!rt.look(k199, s157)) {
+                    zf::Acc acc161(st);
+                    for (zf::Arcs it158(st, t154); it158.next();) {
+                      rt.tick();
+                      const zf::Label h159 = it158.label;
+                      const zf::S t160 = it158.target;
+                      const zf::Path hp188 = zf::Path::one(h159);
+                      zf::S s163;
+                      zf::Key k198(-1789598639);
+                      k198.add(-558909167);
+                      k198.add(t160);
+                      k198.add(hp188);
+                      k198.add(p187);
+                      if (!rt.look(k198, s163)) {
+                        zf::Acc acc167(st);
+                        for (zf::Arcs it164(st, t160); it164.next();) {
+                          rt.tick();
+                          const zf::Label h165 = it164.label;
+                          const zf::S t166 = it164.target;
+                          const zf::Path hp189 = zf::Path::one(h165);
+                          const zf::Path p190 = zf::Path::cat(hp188, hp189);
+                          zf::S s169;
+                          zf::Key k197(716673794);
+                          k197.add(-834959708);
+                          k197.add(t166);
+                          k197.add(p190);
+                          k197.add(p187);
+                          if (!rt.look(k197, s169)) {
+                            zf::Acc acc173(st);
+                            for (zf::Arcs it170(st, t166); it170.next();) {
+                              rt.tick();
+                              const zf::Label h171 = it170.label;
+                              const zf::S t172 = it170.target;
+                              const zf::Path hp191 = zf::Path::one(h171);
+                              const zf::Path p192 = zf::Path::cat(p190, hp191);
+                              zf::S s175;
+                              zf::Key k196(2033664657);
+                              k196.add(-2123210589);
+                              k196.add(t172);
+                              k196.add(p192);
+                              k196.add(p187);
+                              if (!rt.look(k196, s175)) {
+                                zf::Acc acc179(st);
+                                for (zf::Arcs it176(st, t172); it176.next();) {
+                                  rt.tick();
+                                  const zf::Label h177 = it176.label;
+                                  const zf::S t178 = it176.target;
+                                  const zf::Path hp193 = zf::Path::one(h177);
+                                  const zf::Path p194 = zf::Path::cat(p192, hp193);
+                                  const zf::S s195 = r0(rt, p187, p194);
+                                  const zf::S r180 = s195;
+                                  acc179.add(r180);
+                                }
+                                s175 = acc179.done();
+                                rt.keep(k196, s175);
+                              }
+                              const zf::S r174 = s175;
+                              acc173.add(r174);
+                            }
+                            s169 = acc173.done();
+                            rt.keep(k197, s169);
+                          }
+                          const zf::S r168 = s169;
+                          acc167.add(r168);
+                        }
+                        s163 = acc167.done();
+                        rt.keep(k198, s163);
+                      }
+                      const zf::S r162 = s163;
+                      acc161.add(r162);
+                    }
+                    s157 = acc161.done();
+                    rt.keep(k199, s157);
+                  }
+                  const zf::S r156 = s157;
+                  acc155.add(r156);
+                }
+                s151 = acc155.done();
+                rt.keep(k200, s151);
+              }
+              const zf::S r150 = s151;
+              acc149.add(r150);
+            }
+            s145 = acc149.done();
+            rt.keep(k201, s145);
+          }
+          const zf::S r144 = s145;
+          acc143.add(r144);
+        }
+        s139 = acc143.done();
+        rt.keep(k202, s139);
+      }
+      const zf::S r138 = s139;
+      acc137.add(r138);
+    }
+    s133 = acc137.done();
+  }
+  zf::S s132;
+  {
+    zf::Acc acc206(st);
+    for (zf::Arcs it203(st, s133); it203.next();) {
+      rt.tick();
+      const zf::Label h204 = it203.label;
+      const zf::S t205 = it203.target;
+      const zf::Path hp251 = zf::Path::one(h204);
+      zf::S s208;
+      zf::Key k331(766163819);
+      k331.add(287743115);
+      k331.add(t205);
+      k331.add(hp251);
+      k331.add(s2);
+      if (!rt.look(k331, s208)) {
+        zf::Acc acc212(st);
+        for (zf::Arcs it209(st, t205); it209.next();) {
+          rt.tick();
+          const zf::Label h210 = it209.label;
+          const zf::S t211 = it209.target;
+          const zf::Path hp252 = zf::Path::one(h210);
+          const zf::Path p253 = zf::Path::cat(hp251, hp252);
+          zf::S s214;
+          zf::Key k330(-92350498);
+          k330.add(-1678489693);
+          k330.add(t211);
+          k330.add(p253);
+          k330.add(s2);
+          if (!rt.look(k330, s214)) {
+            zf::Acc acc218(st);
+            for (zf::Arcs it215(st, t211); it215.next();) {
+              rt.tick();
+              const zf::Label h216 = it215.label;
+              const zf::S t217 = it215.target;
+              const zf::Path hp254 = zf::Path::one(h216);
+              const zf::Path p255 = zf::Path::cat(p253, hp254);
+              zf::S s220;
+              zf::Key k329(-1862002516);
+              k329.add(691128939);
+              k329.add(t217);
+              k329.add(p255);
+              k329.add(s2);
+              if (!rt.look(k329, s220)) {
+                zf::Acc acc224(st);
+                for (zf::Arcs it221(st, t217); it221.next();) {
+                  rt.tick();
+                  const zf::Label h222 = it221.label;
+                  const zf::S t223 = it221.target;
+                  const zf::Path hp256 = zf::Path::one(h222);
+                  const zf::Path p257 = zf::Path::cat(p255, hp256);
+                  zf::S s226;
+                  zf::Key k328(1651072372);
+                  k328.add(160835959);
+                  k328.add(t223);
+                  k328.add(p257);
+                  k328.add(s2);
+                  if (!rt.look(k328, s226)) {
+                    zf::Acc acc230(st);
+                    for (zf::Arcs it227(st, t223); it227.next();) {
+                      rt.tick();
+                      const zf::Label h228 = it227.label;
+                      const zf::S t229 = it227.target;
+                      const zf::Path hp258 = zf::Path::one(h228);
+                      zf::S s232;
+                      zf::Key k327(801033479);
+                      k327.add(297523857);
+                      k327.add(t229);
+                      k327.add(hp258);
+                      k327.add(p257);
+                      k327.add(s2);
+                      if (!rt.look(k327, s232)) {
+                        zf::Acc acc236(st);
+                        for (zf::Arcs it233(st, t229); it233.next();) {
+                          rt.tick();
+                          const zf::Label h234 = it233.label;
+                          const zf::S t235 = it233.target;
+                          const zf::Path hp259 = zf::Path::one(h234);
+                          const zf::Path p260 = zf::Path::cat(hp258, hp259);
+                          zf::S s238;
+                          zf::Key k326(343107359);
+                          k326.add(511822706);
+                          k326.add(t235);
+                          k326.add(p260);
+                          k326.add(p257);
+                          k326.add(s2);
+                          if (!rt.look(k326, s238)) {
+                            zf::Acc acc242(st);
+                            for (zf::Arcs it239(st, t235); it239.next();) {
+                              rt.tick();
+                              const zf::Label h240 = it239.label;
+                              const zf::S t241 = it239.target;
+                              const zf::Path hp261 = zf::Path::one(h240);
+                              const zf::Path p262 = zf::Path::cat(p260, hp261);
+                              zf::S s244;
+                              zf::Key k325(1481162382);
+                              k325.add(625917893);
+                              k325.add(t241);
+                              k325.add(p262);
+                              k325.add(p257);
+                              k325.add(s2);
+                              if (!rt.look(k325, s244)) {
+                                zf::Acc acc248(st);
+                                for (zf::Arcs it245(st, t241); it245.next();) {
+                                  rt.tick();
+                                  const zf::Label h246 = it245.label;
+                                  const zf::S t247 = it245.target;
+                                  const zf::Path hp263 = zf::Path::one(h246);
+                                  const zf::Path p264 = zf::Path::cat(p262, hp263);
+                                  const zf::S s265 = r0(rt, p257, p264);
+                                  const zf::S s266 = zf::mat(st, zf::inter(zf::base(s265), zf::base(s2)));
+                                  const zf::S s267 = st.range(s266, 3, 4);
+                                  const zf::Path p291 = zf::Path::cat(p257, p264);
+                                  zf::S s250;
+                                  zf::Key k295(1649891696);
+                                  k295.add(1047459317);
+                                  k295.add(s267);
+                                  k295.add(p291);
+                                  if (!rt.look(k295, s250)) {
+                                    zf::Acc acc271(st);
+                                    for (zf::Arcs it268(st, s267); it268.next();) {
+                                      rt.tick();
+                                      const zf::Label h269 = it268.label;
+                                      const zf::S t270 = it268.target;
+                                      zf::S s273;
+                                      zf::Key k294(-1472732020);
+                                      k294.add(418655975);
+                                      k294.add(t270);
+                                      k294.add(p291);
+                                      if (!rt.look(k294, s273)) {
+                                        zf::Acc acc277(st);
+                                        for (zf::Arcs it274(st, t270); it274.next();) {
+                                          rt.tick();
+                                          const zf::Label h275 = it274.label;
+                                          const zf::S t276 = it274.target;
+                                          zf::S s279;
+                                          zf::Key k293(-1389671835);
+                                          k293.add(1525420291);
+                                          k293.add(t276);
+                                          k293.add(p291);
+                                          if (!rt.look(k293, s279)) {
+                                            zf::Acc acc283(st);
+                                            for (zf::Arcs it280(st, t276); it280.next();) {
+                                              rt.tick();
+                                              const zf::Label h281 = it280.label;
+                                              const zf::S t282 = it280.target;
+                                              zf::S s285;
+                                              zf::Key k292(115991780);
+                                              k292.add(-1055761811);
+                                              k292.add(t282);
+                                              k292.add(p291);
+                                              if (!rt.look(k292, s285)) {
+                                                zf::Acc acc289(st);
+                                                for (zf::Arcs it286(st, t282); it286.next();) {
+                                                rt.tick();
+                                                const zf::Label h287 = it286.label;
+                                                const zf::S t288 = it286.target;
+                                                const zf::S r290 = zf::mat(st, zf::single(st, p291));
+                                                acc289.add(r290);
+                                                }
+                                                s285 = acc289.done();
+                                                rt.keep(k292, s285);
+                                              }
+                                              const zf::S r284 = s285;
+                                              acc283.add(r284);
+                                            }
+                                            s279 = acc283.done();
+                                            rt.keep(k293, s279);
+                                          }
+                                          const zf::S r278 = s279;
+                                          acc277.add(r278);
+                                        }
+                                        s273 = acc277.done();
+                                        rt.keep(k294, s273);
+                                      }
+                                      const zf::S r272 = s273;
+                                      acc271.add(r272);
+                                    }
+                                    s250 = acc271.done();
+                                    rt.keep(k295, s250);
+                                  }
+                                  const zf::S s297 = st.range(s266, 4, 5);
+                                  zf::S s296;
+                                  zf::Key k324(-260979841);
+                                  k324.add(2127246625);
+                                  k324.add(s297);
+                                  k324.add(p291);
+                                  if (!rt.look(k324, s296)) {
+                                    zf::Acc acc301(st);
+                                    for (zf::Arcs it298(st, s297); it298.next();) {
+                                      rt.tick();
+                                      const zf::Label h299 = it298.label;
+                                      const zf::S t300 = it298.target;
+                                      zf::S s303;
+                                      zf::Key k323(248099233);
+                                      k323.add(1841465476);
+                                      k323.add(t300);
+                                      k323.add(p291);
+                                      if (!rt.look(k323, s303)) {
+                                        zf::Acc acc307(st);
+                                        for (zf::Arcs it304(st, t300); it304.next();) {
+                                          rt.tick();
+                                          const zf::Label h305 = it304.label;
+                                          const zf::S t306 = it304.target;
+                                          zf::S s309;
+                                          zf::Key k322(-1971484836);
+                                          k322.add(-1370352706);
+                                          k322.add(t306);
+                                          k322.add(p291);
+                                          if (!rt.look(k322, s309)) {
+                                            zf::Acc acc313(st);
+                                            for (zf::Arcs it310(st, t306); it310.next();) {
+                                              rt.tick();
+                                              const zf::Label h311 = it310.label;
+                                              const zf::S t312 = it310.target;
+                                              zf::S s315;
+                                              zf::Key k321(115991780);
+                                              k321.add(-1055761811);
+                                              k321.add(t312);
+                                              k321.add(p291);
+                                              if (!rt.look(k321, s315)) {
+                                                zf::Acc acc319(st);
+                                                for (zf::Arcs it316(st, t312); it316.next();) {
+                                                rt.tick();
+                                                const zf::Label h317 = it316.label;
+                                                const zf::S t318 = it316.target;
+                                                const zf::S r320 = zf::mat(st, zf::single(st, p291));
+                                                acc319.add(r320);
+                                                }
+                                                s315 = acc319.done();
+                                                rt.keep(k321, s315);
+                                              }
+                                              const zf::S r314 = s315;
+                                              acc313.add(r314);
+                                            }
+                                            s309 = acc313.done();
+                                            rt.keep(k322, s309);
+                                          }
+                                          const zf::S r308 = s309;
+                                          acc307.add(r308);
+                                        }
+                                        s303 = acc307.done();
+                                        rt.keep(k323, s303);
+                                      }
+                                      const zf::S r302 = s303;
+                                      acc301.add(r302);
+                                    }
+                                    s296 = acc301.done();
+                                    rt.keep(k324, s296);
+                                  }
+                                  const zf::S r249 = zf::mat(st, zf::sub(zf::base(s250), zf::base(s296)));
+                                  acc248.add(r249);
+                                }
+                                s244 = acc248.done();
+                                rt.keep(k325, s244);
+                              }
+                              const zf::S r243 = s244;
+                              acc242.add(r243);
+                            }
+                            s238 = acc242.done();
+                            rt.keep(k326, s238);
+                          }
+                          const zf::S r237 = s238;
+                          acc236.add(r237);
+                        }
+                        s232 = acc236.done();
+                        rt.keep(k327, s232);
+                      }
+                      const zf::S r231 = s232;
+                      acc230.add(r231);
+                    }
+                    s226 = acc230.done();
+                    rt.keep(k328, s226);
+                  }
+                  const zf::S r225 = s226;
+                  acc224.add(r225);
+                }
+                s220 = acc224.done();
+                rt.keep(k329, s220);
+              }
+              const zf::S r219 = s220;
+              acc218.add(r219);
+            }
+            s214 = acc218.done();
+            rt.keep(k330, s214);
+          }
+          const zf::S r213 = s214;
+          acc212.add(r213);
+        }
+        s208 = acc212.done();
+        rt.keep(k331, s208);
+      }
+      const zf::S r207 = s208;
+      acc206.add(r207);
+    }
+    s132 = acc206.done();
+  }
+  return zf::mat(st, zf::wrap(zf::uni(zf::base(s1), zf::base(s132)), K[0]));
 }
 }
 
 static const zf::Program programs[] = {
-  {"68b7f86c1f896608e64b", &p0::run, 1, 3, 0, 1},
+  {"fd8b2131de048fb568c3", &p0::run, 1, 3, 0, 1},
 };
 
 int main(int argc, char** argv) {

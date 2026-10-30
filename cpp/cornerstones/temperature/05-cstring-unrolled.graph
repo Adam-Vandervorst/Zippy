@@ -1,0 +1,9 @@
+# cornerstone temperature, target cstring-unrolled: the optimized operation graph of each compiled routine
+== #main(world)
+Routine[#main](): space
+0 ExtractSpaceMention[world](): space
+1 Literal[lit#230](): space
+2 Restriction[]((0,0), (0,1)): space
+3 Literal[lit#231](): space
+4 Restriction[]((0,0), (0,3)): space
+5 Union[]((0,2), (0,4)): space

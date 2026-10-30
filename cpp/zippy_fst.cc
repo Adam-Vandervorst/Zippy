@@ -1,29 +1,26 @@
-// The store and the native operations of the C++ back-end (see zippy_fst.h for the representation).
+// The store of the C++ back-end and what compiled programs call out of line (see zippy_fst.h).
 //
-// Every operation is a memoised walk over the minimal automaton that builds its result bottom-up
-// through `make`, the store's unique table, so a result is minimal the moment it exists and is never
-// re-minimised.  Binary operations merge sorted arc lists, as a product construction on two DFAs
-// does; their memo tables play the role of a BDD package's computed table, so work shared between
-// sub-spaces — or between the rounds of a fixpoint — is done once.
+// The store is one OpenFst `VectorFst<StdArc>`, kept minimal by hash-consing: `make` is the only way a
+// state comes to exist, and it returns the existing state with the same (finality, arcs) if there is
+// one.  Generated code reads the arcs in place.  The operations here are the ones a view of stored
+// states reduces to — union, intersection, subtraction, restriction, raffination, composition, the
+// n-ary union of an Iteration's results — each a memoised product walk whose memo table plays the role
+// of a BDD package's computed table, so work shared between materializations (the rounds of a
+// fixpoint, the calls of a routine) is done once.
 //
-// OpenFst's own algorithms are the second implementation: with `--crosscheck` every binary operation
-// is also computed by Union/Intersect/Difference/Concat (+ RmEpsilon, Determinize, Minimize) on
-// extracted copies and compared with `Equivalent`; with `--lib` those results are what evaluation
-// uses (interned back into the store), which is what the benchmark's `openfst-lib` column measures.
+// OpenFst's own algorithms are the second implementation (`Lib`): with `--crosscheck` every
+// materialization is also computed by Union/Intersect/Difference/Concat (+ RmEpsilon, Determinize,
+// Minimize) on extracted copies and compared with `Equivalent`; with `--lib` those results are what
+// evaluation uses.
 #include "zippy_fst.h"
 
 #include <pthread.h>
 
-#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <memory>
-#include <new>
 
 #include "absl/container/flat_hash_map.h"
-#include "absl/container/inlined_vector.h"
 #include "openfst/lib/arcsort.h"
 #include "openfst/lib/concat.h"
 #include "openfst/lib/connect.h"
@@ -38,38 +35,24 @@
 
 namespace zf {
 
-using Arc = fst::StdArc;
-using Weight = Arc::Weight;
-using VFst = fst::VectorFst<Arc>;
+using FArc = fst::StdArc;
+using Weight = FArc::Weight;
+using VFst = fst::VectorFst<FArc>;
+
+// generated code reads OpenFst's arcs through zf::Arc
+static_assert(sizeof(Arc) == sizeof(FArc), "zf::Arc must be laid out as fst::StdArc");
+static_assert(offsetof(Arc, ilabel) == offsetof(FArc, ilabel), "zf::Arc must be laid out as fst::StdArc");
+static_assert(offsetof(Arc, nextstate) == offsetof(FArc, nextstate), "zf::Arc must be laid out as fst::StdArc");
+
+Config cfg;
 
 namespace {
-
-struct Config {
-  bool crosscheck = false;
-  bool lib = false;
-  bool memo = true;                     // table Iteration bodies and routine calls
-  int64_t steps = 2'000'000'000;        // operation steps per evaluation
-  int64_t millis = 20'000;              // wall clock per evaluation
-  int64_t max_states = 400'000'000;     // store size per evaluation
-  int max_depth = 1'000'000;            // routine-call depth
-};
-Config cfg;
 
 int64_t now_ns() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-struct Edge {
-  Label l;
-  S t;
-};
-using Buf = absl::InlinedVector<Edge, 8>;
-
 inline uint64_t key2(S a, S b) { return (uint64_t(uint32_t(a)) << 32) | uint32_t(b); }
-inline uint64_t mix(uint64_t h) {
-  h ^= h >> 33; h *= 0xff51afd7ed558ccdULL; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53ULL; h ^= h >> 33;
-  return h;
-}
 
 struct VecHash {
   size_t operator()(const std::vector<S>& v) const {
@@ -81,742 +64,570 @@ struct VecHash {
 
 enum Op { kUnion, kInter, kSub, kRestrict, kRaff, kComp, kOps };
 
-// The table of tabled Iteration bodies and routine calls: keys of any length stored back to back in
-// one arena, open addressing over (hash, offset, length) — no allocation per entry.
-class Table {
-  struct Slot { uint64_t h; uint32_t off, len; S r; };
-  std::vector<S> arena_;
-  std::vector<Slot> slots_ = std::vector<Slot>(1 << 10, Slot{0, 0, 0, kEmpty});
-  size_t used_ = 0;
-
-  static uint64_t hash(const S* k, size_t n) {
-    uint64_t h = 0x9e3779b97f4a7c15ULL ^ n;
-    for (size_t i = 0; i < n; ++i) h = mix(h ^ uint32_t(k[i])) + i;
-    return h | 1;                                      // 0 marks a free slot
-  }
-  void place(const Slot& e) {
-    size_t mask = slots_.size() - 1;
-    size_t i = e.h & mask;
-    while (slots_[i].h != 0) i = (i + 1) & mask;
-    slots_[i] = e;
-  }
-
- public:
-  // the hash of `k`, for a `find` and the `put` that may follow it
-  static uint64_t of(const std::vector<S>& k) { return hash(k.data(), k.size()); }
-  bool find(const std::vector<S>& k, uint64_t h, S& out) const {
-    size_t mask = slots_.size() - 1;
-    for (size_t i = h & mask; slots_[i].h != 0; i = (i + 1) & mask) {
-      const Slot& e = slots_[i];
-      if (e.h == h && e.len == k.size() && std::equal(k.begin(), k.end(), arena_.begin() + e.off)) { out = e.r; return true; }
-    }
-    return false;
-  }
-  void put(const std::vector<S>& k, uint64_t h, S r) {
-    Slot e{h, uint32_t(arena_.size()), uint32_t(k.size()), r};
-    arena_.insert(arena_.end(), k.begin(), k.end());
-    if (2 * (++used_) > slots_.size()) {
-      std::vector<Slot> old(slots_.size() * 2, Slot{0, 0, 0, kEmpty});
-      old.swap(slots_);
-      for (const Slot& o : old) if (o.h != 0) place(o);
-    }
-    place(e);
-  }
-};
-const char* kOpName[] = {"union", "intersection", "subtraction", "restriction", "raffination", "composition"};
+using Buf = std::vector<Edge>;
 
 }  // namespace
 
-class Store {
- public:
+struct Store::Impl {
   VFst f;                                // every space is a state of f
-  std::vector<uint8_t> fin;              // finality, mirrored for the hot paths
-  std::vector<const Arc*> arcp;          // each state's arcs, as OpenFst holds them (never moved: a
-  std::vector<uint32_t> narc;            // state's arcs are written once, when it is made)
-  std::vector<uint64_t> hash;            // each state's signature hash
-  std::vector<uint64_t> cnt;             // number of paths, computed on demand (Range)
-  static constexpr uint64_t kUnknown = ~uint64_t(0);
-  std::vector<S> slots;                  // the unique table: open addressing over state ids
-  size_t used = 0;
   absl::flat_hash_map<uint64_t, S> memo[kOps];
   absl::flat_hash_map<std::vector<S>, S, VecHash> many_memo;
-  Table table;                                               // tabled bodies and calls
-  std::vector<std::pair<std::vector<S>, uint64_t>> pending;  // keys of the calls in progress
-  int64_t work = 0, budget_steps = 0, deadline = 0;
-  S eps;                                 // {ε}
-
-  Store() : slots(1 << 10, kEmpty) {
-    eps = make(true, nullptr, 0);
-  }
-
-  // ---- representation --------------------------------------------------------------------------
-
-  struct Arcs {
-    const Arc* a;
-    size_t n;
-  };
-  Arcs arcs(S s) const { return {arcp[s], narc[s]}; }
-  S child(S s, Label l) const {
-    Arcs x = arcs(s);
-    const Arc* lo = std::lower_bound(x.a, x.a + x.n, l, [](const Arc& a, Label v) { return a.ilabel < v; });
-    return lo != x.a + x.n && lo->ilabel == l ? lo->nextstate : kEmpty;
-  }
-
-  static uint64_t sig(bool final, const Edge* e, size_t n) {
-    uint64_t h = final ? 0x51ed27 : 0x2545f491;
-    for (size_t i = 0; i < n; ++i) h = mix(h ^ (uint64_t(uint32_t(e[i].l)) << 32 | uint32_t(e[i].t))) + i;
-    return h;
-  }
-  bool same(S s, bool final, const Edge* e, size_t n) const {
-    if (bool(fin[s]) != final) return false;
-    Arcs x = arcs(s);
-    if (x.n != n) return false;
-    for (size_t i = 0; i < n; ++i)
-      if (x.a[i].ilabel != e[i].l || x.a[i].nextstate != e[i].t) return false;
-    return true;
-  }
-
-  // THE ONLY WAY A STATE IS MADE: arcs sorted by label, targets non-empty.  Unique by signature, so
-  // the store stays minimal and equal spaces are equal ids.
-  S make(bool final, const Edge* e, size_t n) {
-    if (!final && n == 0) return kEmpty;
-    uint64_t h = sig(final, e, n);
-    size_t mask = slots.size() - 1;
-    for (size_t i = h & mask;; i = (i + 1) & mask) {
-      S s = slots[i];
-      if (s == kEmpty) break;
-      if (hash[s] == h && same(s, final, e, n)) return s;
-    }
-    if (int64_t(fin.size()) >= cfg.max_states) throw Error{"budget", "store exceeds max states"};
-    S s = f.AddState();
-    if (final) f.SetFinal(s, Weight::One());
-    if (n) f.ReserveArcs(s, n);
-    for (size_t i = 0; i < n; ++i) f.AddArc(s, Arc(e[i].l, e[i].l, Weight::One(), e[i].t));
-    fin.push_back(final);
-    {
-      fst::ArcIteratorData<Arc> d;
-      f.InitArcIterator(s, &d);
-      arcp.push_back(d.arcs);
-      narc.push_back(uint32_t(d.narcs));
-    }
-    hash.push_back(h);
-    cnt.push_back(kUnknown);
-    if (2 * (++used) > slots.size()) rehash();
-    insert(s);
-    return s;
-  }
-  S make(bool final, const Buf& b) { return make(final, b.data(), b.size()); }
-  void insert(S s) {
-    size_t mask = slots.size() - 1;
-    size_t i = hash[s] & mask;
-    while (slots[i] != kEmpty) i = (i + 1) & mask;
-    slots[i] = s;
-  }
-  void rehash() {
-    slots.assign(slots.size() * 2, kEmpty);
-    for (S s = 0; s < S(fin.size()); ++s) insert(s);
-  }
-
-  void step() {
-    if ((++work & 0xfff) == 0 && (work > budget_steps || now_ns() > deadline))
-      throw Error{"budget", work > budget_steps ? "steps" : "time"};
-  }
-
-  // ---- binary operations -----------------------------------------------------------------------
-
-  S uni(S a, S b) {
-    if (a == b || b == kEmpty) return a;
-    if (a == kEmpty) return b;
-    if (a > b) std::swap(a, b);
-    auto& m = memo[kUnion];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a), y = arcs(b);
-    Buf out;
-    size_t i = 0, j = 0;
-    while (i < x.n && j < y.n) {
-      Label lx = x.a[i].ilabel, ly = y.a[j].ilabel;
-      if (lx < ly) out.push_back({lx, x.a[i++].nextstate});
-      else if (ly < lx) out.push_back({ly, y.a[j++].nextstate});
-      else { out.push_back({lx, uni(x.a[i].nextstate, y.a[j].nextstate)}); ++i; ++j; }
-    }
-    for (; i < x.n; ++i) out.push_back({x.a[i].ilabel, x.a[i].nextstate});
-    for (; j < y.n; ++j) out.push_back({y.a[j].ilabel, y.a[j].nextstate});
-    S r = make(fin[a] || fin[b], out);
-    m.emplace(k, r);
-    return r;
-  }
-
-  S inter(S a, S b) {
-    if (a == b) return a;
-    if (a == kEmpty || b == kEmpty) return kEmpty;
-    if (a > b) std::swap(a, b);
-    auto& m = memo[kInter];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a), y = arcs(b);
-    Buf out;
-    size_t i = 0, j = 0;
-    while (i < x.n && j < y.n) {
-      Label lx = x.a[i].ilabel, ly = y.a[j].ilabel;
-      if (lx < ly) ++i;
-      else if (ly < lx) ++j;
-      else {
-        S t = inter(x.a[i].nextstate, y.a[j].nextstate);
-        if (t != kEmpty) out.push_back({lx, t});
-        ++i; ++j;
-      }
-    }
-    S r = make(fin[a] && fin[b], out);
-    m.emplace(k, r);
-    return r;
-  }
-
-  S sub(S a, S b) {
-    if (a == b || a == kEmpty) return kEmpty;
-    if (b == kEmpty) return a;
-    auto& m = memo[kSub];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a), y = arcs(b);
-    Buf out;
-    size_t j = 0;
-    for (size_t i = 0; i < x.n; ++i) {
-      Label l = x.a[i].ilabel;
-      while (j < y.n && y.a[j].ilabel < l) ++j;
-      if (j < y.n && y.a[j].ilabel == l) {
-        S t = sub(x.a[i].nextstate, y.a[j].nextstate);
-        if (t != kEmpty) out.push_back({l, t});
-      } else {
-        out.push_back({l, x.a[i].nextstate});
-      }
-    }
-    S r = make(fin[a] && !fin[b], out);
-    m.emplace(k, r);
-    return r;
-  }
-
-  // the paths of a with a prefix in b: a ∩ b·Σ*
-  S restrict_(S a, S b) {
-    if (a == kEmpty || b == kEmpty) return kEmpty;
-    if (fin[b]) return a;
-    auto& m = memo[kRestrict];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a), y = arcs(b);
-    Buf out;
-    size_t i = 0, j = 0;
-    while (i < x.n && j < y.n) {
-      Label lx = x.a[i].ilabel, ly = y.a[j].ilabel;
-      if (lx < ly) ++i;
-      else if (ly < lx) ++j;
-      else {
-        S t = restrict_(x.a[i].nextstate, y.a[j].nextstate);
-        if (t != kEmpty) out.push_back({lx, t});
-        ++i; ++j;
-      }
-    }
-    S r = make(false, out);
-    m.emplace(k, r);
-    return r;
-  }
-
-  // the paths of a with no prefix in b: a \ b·Σ*
-  S raff(S a, S b) {
-    if (a == kEmpty) return kEmpty;
-    if (b == kEmpty) return a;
-    if (fin[b]) return kEmpty;
-    auto& m = memo[kRaff];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a), y = arcs(b);
-    Buf out;
-    size_t j = 0;
-    for (size_t i = 0; i < x.n; ++i) {
-      Label l = x.a[i].ilabel;
-      while (j < y.n && y.a[j].ilabel < l) ++j;
-      if (j < y.n && y.a[j].ilabel == l) {
-        S t = raff(x.a[i].nextstate, y.a[j].nextstate);
-        if (t != kEmpty) out.push_back({l, t});
-      } else {
-        out.push_back({l, x.a[i].nextstate});
-      }
-    }
-    S r = make(fin[a], out);
-    m.emplace(k, r);
-    return r;
-  }
-
-  // a·b: the arcs of a with b hung below every final state
-  S comp(S a, S b) {
-    if (a == kEmpty || b == kEmpty) return kEmpty;
-    if (b == eps) return a;
-    if (a == eps) return b;
-    auto& m = memo[kComp];
-    uint64_t k = key2(a, b);
-    if (auto it = m.find(k); it != m.end()) return it->second;
-    step();
-    Arcs x = arcs(a);
-    Buf out;
-    out.reserve(x.n);
-    for (size_t i = 0; i < x.n; ++i) out.push_back({x.a[i].ilabel, x.a[i].nextstate});
-    for (auto& e : out) e.t = comp(e.t, b);
-    S core = make(false, out);
-    S r = fin[a] ? uni(core, b) : core;
-    m.emplace(k, r);
-    return r;
-  }
-
-  // ---- n-ary union: one merge over every operand's arcs ----------------------------------------
-
-  S many(std::vector<S> v) {
-    v.erase(std::remove(v.begin(), v.end(), kEmpty), v.end());
-    // a few operands: canonical (sorted, distinct) and memoised; many — an Iteration's groups — are
-    // merged as they come, since sorting and hashing the operand list would cost more than it saves
-    bool small = v.size() <= 16;
-    if (small) {
-      std::sort(v.begin(), v.end());
-      v.erase(std::unique(v.begin(), v.end()), v.end());
-    }
-    if (v.empty()) return kEmpty;
-    if (v.size() == 1) return v[0];
-    if (v.size() == 2) return uni(v[0], v[1]);
-    if (small)
-      if (auto it = many_memo.find(v); it != many_memo.end()) return it->second;
-    step();
-    std::vector<Edge> all;
-    size_t total = 0;
-    for (S s : v) total += narc[s];
-    all.reserve(total);
-    bool final = false;
-    for (S s : v) {
-      final |= bool(fin[s]);
-      Arcs x = arcs(s);
-      for (size_t i = 0; i < x.n; ++i) all.push_back({x.a[i].ilabel, x.a[i].nextstate});
-    }
-    // group the edges by label.  An Iteration's results usually begin with their own group's head, in
-    // label order, so the edges often arrive sorted; otherwise labels are small dense ints (symbol
-    // ranks, two bits, 256 bytes) and a counting sort keeps the merge linear
-    auto by_label = [](const Edge& p, const Edge& q) { return p.l < q.l; };
-    if (!std::is_sorted(all.begin(), all.end(), by_label)) {
-      Label hi = 0;
-      for (const Edge& e : all) hi = std::max(hi, e.l);
-      if (size_t(hi) <= 4 * all.size() + 1024) {
-        std::vector<uint32_t> at(size_t(hi) + 2, 0);
-        for (const Edge& e : all) ++at[size_t(e.l) + 1];
-        for (size_t l = 1; l < at.size(); ++l) at[l] += at[l - 1];
-        std::vector<Edge> sorted(all.size());
-        for (const Edge& e : all) sorted[at[size_t(e.l)]++] = e;
-        all.swap(sorted);
-      } else {
-        std::sort(all.begin(), all.end(), by_label);
-      }
-    }
-    Buf out;
-    for (size_t i = 0; i < all.size();) {
-      size_t j = i + 1;
-      while (j < all.size() && all[j].l == all[i].l) ++j;
-      if (j == i + 1) {
-        out.push_back(all[i]);
-      } else {
-        std::vector<S> ts;
-        ts.reserve(j - i);
-        for (size_t q = i; q < j; ++q) ts.push_back(all[q].t);
-        out.push_back({all[i].l, many(std::move(ts))});
-      }
-      i = j;
-    }
-    S r = make(final, out);
-    if (small) many_memo.emplace(std::move(v), r);
-    return r;
-  }
-
-  // ---- paths -----------------------------------------------------------------------------------
-
-  S wrap(S a, const P& p) {
-    if (a == kEmpty) return kEmpty;
-    for (size_t i = p.size(); i-- > 0;) {
-      Edge e{p[i], a};
-      a = make(false, &e, 1);
-    }
-    return a;
-  }
-  S unwrap(S a, const P& p) {
-    for (Label l : p) {
-      if (a == kEmpty) return kEmpty;
-      a = child(a, l);
-    }
-    return a;
-  }
-
-  // a space from paths sorted in canonical order (inputs and literals)
-  S build(const std::vector<P>& ps, size_t lo, size_t hi, size_t d) {
-    if (lo >= hi) return kEmpty;
-    bool final = false;
-    if (ps[lo].size() == d) { final = true; ++lo; }
-    Buf out;
-    while (lo < hi) {
-      Label l = ps[lo][d];
-      size_t j = lo + 1;
-      while (j < hi && ps[j][d] == l) ++j;
-      out.push_back({l, build(ps, lo, j, d + 1)});
-      lo = j;
-    }
-    return make(final, out);
-  }
-
-  // ---- order -----------------------------------------------------------------------------------
-
-  uint64_t count(S s) {
-    if (s == kEmpty) return 0;
-    if (cnt[s] != kUnknown) return cnt[s];
-    uint64_t c = fin[s];
-    Arcs x = arcs(s);
-    for (size_t i = 0; i < x.n; ++i) c = std::min<uint64_t>(c + count(x.a[i].nextstate), uint64_t(1) << 62);
-    return cnt[s] = c;
-  }
-
-  // the paths of s whose canonical rank is in [from, until), 0 <= from < until <= count(s)
-  S slice(S s, uint64_t from, uint64_t until) {
-    if (from == 0 && until == count(s)) return s;
-    step();
-    bool final = fin[s] && from == 0;
-    uint64_t off = fin[s];
-    Arcs x = arcs(s);
-    Buf out;
-    for (size_t i = 0; i < x.n && off < until; ++i) {
-      uint64_t c = count(x.a[i].nextstate);
-      uint64_t lo = std::max(from, off), hi = std::min(until, off + c);
-      if (lo < hi) out.push_back({x.a[i].ilabel, slice(x.a[i].nextstate, lo - off, hi - off)});
-      off += c;
-    }
-    return make(final, out);
-  }
-
-  // every path of s in canonical order: ε first, then by first item
-  template <class F> void paths(S s, F&& emit) {
-    if (s == kEmpty) return;
-    P cur;
-    struct Fr { S s; size_t i; };
-    std::vector<Fr> stack{{s, 0}};
-    if (fin[s]) emit(cur);
-    while (!stack.empty()) {
-      Fr& fr = stack.back();
-      Arcs x = arcs(fr.s);
-      if (fr.i == x.n) {
-        stack.pop_back();
-        if (!cur.empty()) cur.pop_back();
-        continue;
-      }
-      const Arc& a = x.a[fr.i++];
-      cur.push_back(a.ilabel);
-      if (fin[a.nextstate]) emit(cur);
-      stack.push_back({a.nextstate, 0});
-    }
-  }
-
-  // ---- OpenFst's algorithms: the second implementation -----------------------------------------
-
-  // a standalone copy of the automaton under `root`
-  VFst extract(S root) const {
-    VFst g;
-    if (root == kEmpty) { g.SetStart(g.AddState()); return g; }
-    absl::flat_hash_map<S, int> id;
-    std::vector<S> order{root};
-    id[root] = g.AddState();
-    for (size_t q = 0; q < order.size(); ++q) {
-      Arcs x = arcs(order[q]);
-      for (size_t i = 0; i < x.n; ++i)
-        if (id.emplace(x.a[i].nextstate, 0).second) { id[x.a[i].nextstate] = g.AddState(); order.push_back(x.a[i].nextstate); }
-    }
-    for (S s : order) {
-      int gs = id[s];
-      if (fin[s]) g.SetFinal(gs, Weight::One());
-      Arcs x = arcs(s);
-      for (size_t i = 0; i < x.n; ++i) g.AddArc(gs, Arc(x.a[i].ilabel, x.a[i].ilabel, Weight::One(), id[x.a[i].nextstate]));
-    }
-    g.SetStart(0);
-    return g;
-  }
-
-  // a deterministic, epsilon-free acceptor interned into the store
-  S intern(const VFst& g) {
-    if (g.Start() == fst::kNoStateId) return kEmpty;
-    std::vector<S> done(g.NumStates(), -2);
-    std::vector<uint8_t> on(g.NumStates(), 0);
-    auto rec = [&](auto&& self, int s) -> S {
-      if (done[s] != -2) return done[s];
-      if (on[s]) throw Error{"crosscheck", "OpenFst result is cyclic"};
-      on[s] = 1;
-      std::vector<Edge> es;
-      for (fst::ArcIterator<VFst> it(g, s); !it.Done(); it.Next()) {
-        const Arc& a = it.Value();
-        if (a.ilabel == 0 || a.ilabel != a.olabel) throw Error{"crosscheck", "OpenFst result is not an epsilon-free acceptor"};
-        S t = self(self, a.nextstate);
-        if (t != kEmpty) es.push_back({a.ilabel, t});
-      }
-      std::sort(es.begin(), es.end(), [](const Edge& p, const Edge& q) { return p.l < q.l; });
-      for (size_t i = 1; i < es.size(); ++i)
-        if (es[i].l == es[i - 1].l) throw Error{"crosscheck", "OpenFst result is not deterministic"};
-      on[s] = 0;
-      return done[s] = make(g.Final(s) != Weight::Zero(), es.data(), es.size());
-    };
-    return rec(rec, g.Start());
-  }
-
-  // Σ*: one final state looping on every label the operand uses
-  VFst sigma_star(const VFst& like) const {
-    std::vector<Label> ls;
-    for (fst::StateIterator<VFst> si(like); !si.Done(); si.Next())
-      for (fst::ArcIterator<VFst> it(like, si.Value()); !it.Done(); it.Next()) ls.push_back(it.Value().ilabel);
-    std::sort(ls.begin(), ls.end());
-    ls.erase(std::unique(ls.begin(), ls.end()), ls.end());
-    VFst g;
-    g.SetStart(g.AddState());
-    g.SetFinal(0, Weight::One());
-    for (Label l : ls) g.AddArc(0, Arc(l, l, Weight::One(), 0));
-    return g;
-  }
-  static VFst dfa(VFst g) {
-    fst::RmEpsilon(&g);
-    VFst d;
-    fst::Determinize(g, &d);
-    fst::Minimize(&d);
-    fst::ArcSort(&d, fst::ILabelCompare<Arc>());
-    return d;
-  }
-  static VFst sorted(VFst g) {
-    fst::ArcSort(&g, fst::ILabelCompare<Arc>());
-    return g;
-  }
-
-  VFst lib(Op op, S a, S b) const {
-    VFst A = sorted(extract(a)), B = sorted(extract(b)), C;
-    switch (op) {
-      case kUnion: fst::Union(&A, B); return dfa(std::move(A));
-      case kInter: fst::Intersect(A, B, &C); fst::Connect(&C); return C;
-      case kSub: fst::Difference(A, B, &C); fst::Connect(&C); return C;
-      case kComp: fst::Concat(&A, B); return dfa(std::move(A));
-      case kRestrict: {
-        VFst Bs = B;
-        fst::Concat(&Bs, sigma_star(A));
-        fst::Intersect(A, dfa(std::move(Bs)), &C);
-        fst::Connect(&C);
-        return C;
-      }
-      case kRaff: {
-        VFst Bs = B;
-        fst::Concat(&Bs, sigma_star(A));
-        fst::Difference(A, dfa(std::move(Bs)), &C);
-        fst::Connect(&C);
-        return C;
-      }
-      default: throw Error{"crosscheck", "no library operation"};
-    }
-  }
-
-  S binary(Op op, S a, S b) {
-    if (cfg.lib) return intern(lib(op, a, b));
-    S r;
-    switch (op) {
-      case kUnion: r = uni(a, b); break;
-      case kInter: r = inter(a, b); break;
-      case kSub: r = sub(a, b); break;
-      case kRestrict: r = restrict_(a, b); break;
-      case kRaff: r = raff(a, b); break;
-      default: r = comp(a, b); break;
-    }
-    if (cfg.crosscheck) {
-      bool err = false;
-      VFst want = lib(op, a, b);
-      if (!fst::Equivalent(want, extract(r), fst::kDelta, &err) || err)
-        throw Error{"crosscheck", std::string(kOpName[op]) + " disagrees with OpenFst's algorithm"};
-    }
-    return r;
-  }
 };
 
-// ---- Ctx: what generated code calls ------------------------------------------------------------
+Store::Store() : slots_(1 << 10, kEmpty), impl_(new Impl) { eps_ = make(true, nullptr, 0); }
+Store::~Store() { delete impl_; }
 
-S Ctx::single(const P& p) { st->step(); return st->wrap(st->eps, p); }
-S Ctx::uni(S a, S b) { st->step(); return st->binary(kUnion, a, b); }
-S Ctx::inter(S a, S b) { st->step(); return st->binary(kInter, a, b); }
-S Ctx::sub(S a, S b) { st->step(); return st->binary(kSub, a, b); }
-S Ctx::restrict_(S a, S b) { st->step(); return st->binary(kRestrict, a, b); }
-S Ctx::raff(S a, S b) { st->step(); return st->binary(kRaff, a, b); }
-S Ctx::comp(S a, S b) { st->step(); return st->binary(kComp, a, b); }
-S Ctx::wrap(S a, const P& p) { st->step(); return st->wrap(a, p); }
-S Ctx::unwrap(S a, const P& p) { st->step(); return st->unwrap(a, p); }
-
-S Ctx::tails_union(S a) {
-  st->step();
-  if (a == kEmpty) return kEmpty;
-  Store::Arcs x = st->arcs(a);
-  std::vector<S> ts;
-  ts.reserve(x.n);
-  for (size_t i = 0; i < x.n; ++i) ts.push_back(x.a[i].nextstate);
-  if (cfg.lib || cfg.crosscheck) {           // a k-ary union: fold it through the checked binary union
-    S r = kEmpty;
-    for (S t : ts) r = st->binary(kUnion, r, t);
-    return r;
-  }
-  return st->many(std::move(ts));
+void Store::check() {
+  if (work_ > cfg.steps) throw Error{"budget", "steps"};
+  if (now_ns() > deadline_) throw Error{"budget", "time"};
 }
 
-S Ctx::tails_inter(S a) {
-  st->step();
-  if (a == kEmpty) return kEmpty;
-  Store::Arcs x = st->arcs(a);
-  if (x.n == 0) return kEmpty;
-  std::vector<S> ts;
-  for (size_t i = 0; i < x.n; ++i) ts.push_back(x.a[i].nextstate);
-  S r = ts[0];
-  for (size_t i = 1; i < ts.size() && r != kEmpty; ++i) r = st->binary(kInter, r, ts[i]);
+namespace {
+uint64_t sig(bool final, const Edge* e, size_t n) {
+  uint64_t h = final ? 0x51ed27 : 0x2545f491;
+  for (size_t i = 0; i < n; ++i) h = mix(h ^ (uint64_t(uint32_t(e[i].l)) << 32 | uint32_t(e[i].t))) + i;
+  return h;
+}
+}  // namespace
+
+S Store::make(bool final, const Edge* e, size_t n) {
+  if (!final && n == 0) return kEmpty;
+  uint64_t h = sig(final, e, n);
+  size_t mask = slots_.size() - 1;
+  for (size_t i = h & mask;; i = (i + 1) & mask) {
+    S s = slots_[i];
+    if (s == kEmpty) break;
+    if (hash_[s] != h || bool(fin_[s]) != final || narc_[s] != n) continue;
+    const Arc* a = arcp_[s];
+    size_t j = 0;
+    while (j < n && a[j].ilabel == e[j].l && a[j].nextstate == e[j].t) ++j;
+    if (j == n) return s;
+  }
+  if (int64_t(fin_.size()) >= cfg.max_states) throw Error{"budget", "store exceeds max states"};
+  VFst& f = impl_->f;
+  S s = f.AddState();
+  if (final) f.SetFinal(s, Weight::One());
+  if (n) f.ReserveArcs(s, n);
+  for (size_t i = 0; i < n; ++i) f.AddArc(s, FArc(e[i].l, e[i].l, Weight::One(), e[i].t));
+  fin_.push_back(final);
+  {
+    fst::ArcIteratorData<FArc> d;
+    f.InitArcIterator(s, &d);
+    arcp_.push_back(reinterpret_cast<const Arc*>(d.arcs));
+    narc_.push_back(uint32_t(d.narcs));
+  }
+  hash_.push_back(h);
+  cnt_.push_back(~uint64_t(0));
+  if (2 * (++used_) > slots_.size()) rehash();
+  else insert(s);
+  return s;
+}
+
+void Store::insert(S s) {
+  size_t mask = slots_.size() - 1;
+  size_t i = hash_[s] & mask;
+  while (slots_[i] != kEmpty) i = (i + 1) & mask;
+  slots_[i] = s;
+}
+
+void Store::rehash() {
+  slots_.assign(slots_.size() * 2, kEmpty);
+  for (S s = 0; s < S(fin_.size()); ++s) insert(s);
+}
+
+// ---- memoised operations on stored states --------------------------------------------------------
+
+S Store::uni(S a, S b) {
+  if (a == b || b == kEmpty) return a;
+  if (a == kEmpty) return b;
+  if (a > b) std::swap(a, b);
+  auto& m = impl_->memo[kUnion];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a); const Arc* y = arcs(b);
+  size_t nx = narcs(a), ny = narcs(b);
+  Buf out;
+  out.reserve(nx + ny);
+  size_t i = 0, j = 0;
+  while (i < nx && j < ny) {
+    Label lx = x[i].ilabel, ly = y[j].ilabel;
+    if (lx < ly) out.push_back({lx, x[i++].nextstate});
+    else if (ly < lx) out.push_back({ly, y[j++].nextstate});
+    else { S t = uni(x[i].nextstate, y[j].nextstate); out.push_back({lx, t}); ++i; ++j; }
+  }
+  for (; i < nx; ++i) out.push_back({x[i].ilabel, x[i].nextstate});
+  for (; j < ny; ++j) out.push_back({y[j].ilabel, y[j].nextstate});
+  S r = make(fin(a) || fin(b), out.data(), out.size());
+  m.emplace(k, r);
   return r;
 }
 
-S Ctx::range(S a, int lo, int hi) {
-  st->step();
+S Store::inter(S a, S b) {
+  if (a == b) return a;
+  if (a == kEmpty || b == kEmpty) return kEmpty;
+  if (a > b) std::swap(a, b);
+  auto& m = impl_->memo[kInter];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a); const Arc* y = arcs(b);
+  size_t nx = narcs(a), ny = narcs(b);
+  Buf out;
+  size_t i = 0, j = 0;
+  while (i < nx && j < ny) {
+    Label lx = x[i].ilabel, ly = y[j].ilabel;
+    if (lx < ly) ++i;
+    else if (ly < lx) ++j;
+    else {
+      S t = inter(x[i].nextstate, y[j].nextstate);
+      if (t != kEmpty) out.push_back({lx, t});
+      ++i; ++j;
+    }
+  }
+  S r = make(fin(a) && fin(b), out.data(), out.size());
+  m.emplace(k, r);
+  return r;
+}
+
+S Store::sub(S a, S b) {
+  if (a == b || a == kEmpty) return kEmpty;
+  if (b == kEmpty) return a;
+  auto& m = impl_->memo[kSub];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a); const Arc* y = arcs(b);
+  size_t nx = narcs(a), ny = narcs(b);
+  Buf out;
+  out.reserve(nx);
+  size_t j = 0;
+  for (size_t i = 0; i < nx; ++i) {
+    Label l = x[i].ilabel;
+    while (j < ny && y[j].ilabel < l) ++j;
+    if (j < ny && y[j].ilabel == l) {
+      S t = sub(x[i].nextstate, y[j].nextstate);
+      if (t != kEmpty) out.push_back({l, t});
+    } else {
+      out.push_back({l, x[i].nextstate});
+    }
+  }
+  S r = make(fin(a) && !fin(b), out.data(), out.size());
+  m.emplace(k, r);
+  return r;
+}
+
+S Store::restrict_(S a, S b) {
+  if (a == kEmpty || b == kEmpty) return kEmpty;
+  if (fin(b)) return a;
+  auto& m = impl_->memo[kRestrict];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a); const Arc* y = arcs(b);
+  size_t nx = narcs(a), ny = narcs(b);
+  Buf out;
+  size_t i = 0, j = 0;
+  while (i < nx && j < ny) {
+    Label lx = x[i].ilabel, ly = y[j].ilabel;
+    if (lx < ly) ++i;
+    else if (ly < lx) ++j;
+    else {
+      S t = restrict_(x[i].nextstate, y[j].nextstate);
+      if (t != kEmpty) out.push_back({lx, t});
+      ++i; ++j;
+    }
+  }
+  S r = make(false, out.data(), out.size());
+  m.emplace(k, r);
+  return r;
+}
+
+S Store::raff(S a, S b) {
+  if (a == kEmpty) return kEmpty;
+  if (b == kEmpty) return a;
+  if (fin(b)) return kEmpty;
+  auto& m = impl_->memo[kRaff];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a); const Arc* y = arcs(b);
+  size_t nx = narcs(a), ny = narcs(b);
+  Buf out;
+  out.reserve(nx);
+  size_t j = 0;
+  for (size_t i = 0; i < nx; ++i) {
+    Label l = x[i].ilabel;
+    while (j < ny && y[j].ilabel < l) ++j;
+    if (j < ny && y[j].ilabel == l) {
+      S t = raff(x[i].nextstate, y[j].nextstate);
+      if (t != kEmpty) out.push_back({l, t});
+    } else {
+      out.push_back({l, x[i].nextstate});
+    }
+  }
+  S r = make(fin(a), out.data(), out.size());
+  m.emplace(k, r);
+  return r;
+}
+
+S Store::comp(S a, S b) {
+  if (a == kEmpty || b == kEmpty) return kEmpty;
+  if (b == eps_) return a;
+  if (a == eps_) return b;
+  auto& m = impl_->memo[kComp];
+  uint64_t k = key2(a, b);
+  if (auto it = m.find(k); it != m.end()) return it->second;
+  tick();
+  const Arc* x = arcs(a);
+  size_t nx = narcs(a);
+  Buf out;
+  out.reserve(nx);
+  for (size_t i = 0; i < nx; ++i) out.push_back({x[i].ilabel, x[i].nextstate});
+  for (auto& e : out) e.t = comp(e.t, b);
+  S core = make(false, out.data(), out.size());
+  S r = fin(a) ? uni(core, b) : core;
+  m.emplace(k, r);
+  return r;
+}
+
+S Store::many(std::vector<S> v) {
+  v.erase(std::remove(v.begin(), v.end(), kEmpty), v.end());
+  // a few operands: canonical (sorted, distinct) and memoised; many — an Iteration's groups — are
+  // merged as they come, since sorting and hashing the operand list would cost more than it saves
+  bool small = v.size() <= 16;
+  if (small) {
+    std::sort(v.begin(), v.end());
+    v.erase(std::unique(v.begin(), v.end()), v.end());
+  }
+  if (v.empty()) return kEmpty;
+  if (v.size() == 1) return v[0];
+  if (v.size() == 2) return uni(v[0], v[1]);
+  if (small)
+    if (auto it = impl_->many_memo.find(v); it != impl_->many_memo.end()) return it->second;
+  tick();
+  std::vector<Edge> all;
+  size_t total = 0;
+  for (S s : v) total += narcs(s);
+  all.reserve(total);
+  bool final = false;
+  for (S s : v) {
+    final |= fin(s);
+    const Arc* x = arcs(s);
+    for (size_t i = 0, n = narcs(s); i < n; ++i) all.push_back({x[i].ilabel, x[i].nextstate});
+  }
+  // group the edges by label: often sorted already (an Iteration's results begin with their own
+  // heads, in order); otherwise labels are small dense ints and a counting sort keeps it linear
+  auto by_label = [](const Edge& p, const Edge& q) { return p.l < q.l; };
+  if (!std::is_sorted(all.begin(), all.end(), by_label)) {
+    Label hi = 0;
+    for (const Edge& e : all) hi = std::max(hi, e.l);
+    if (size_t(hi) <= 4 * all.size() + 1024) {
+      std::vector<uint32_t> at(size_t(hi) + 2, 0);
+      for (const Edge& e : all) ++at[size_t(e.l) + 1];
+      for (size_t l = 1; l < at.size(); ++l) at[l] += at[l - 1];
+      std::vector<Edge> sorted(all.size());
+      for (const Edge& e : all) sorted[at[size_t(e.l)]++] = e;
+      all.swap(sorted);
+    } else {
+      std::stable_sort(all.begin(), all.end(), by_label);
+    }
+  }
+  Buf out;
+  for (size_t i = 0; i < all.size();) {
+    size_t j = i + 1;
+    while (j < all.size() && all[j].l == all[i].l) ++j;
+    if (j == i + 1) {
+      out.push_back(all[i]);
+    } else {
+      std::vector<S> ts;
+      ts.reserve(j - i);
+      for (size_t q = i; q < j; ++q) ts.push_back(all[q].t);
+      out.push_back({all[i].l, many(std::move(ts))});
+    }
+    i = j;
+  }
+  S r = make(final, out.data(), out.size());
+  if (small) impl_->many_memo.emplace(std::move(v), r);
+  return r;
+}
+
+S Store::inter_all(const S* v, size_t n) {
+  if (n == 0) return kEmpty;
+  S r = v[0];
+  for (size_t i = 1; i < n && r != kEmpty; ++i) r = inter(r, v[i]);
+  return r;
+}
+
+S Store::wrap(S a, const Label* p, size_t n) {
+  if (a == kEmpty) return kEmpty;
+  for (size_t i = n; i-- > 0;) {
+    Edge e{p[i], a};
+    a = make(false, &e, 1);
+  }
+  return a;
+}
+
+S Store::build(const std::vector<Path>& ps, size_t lo, size_t hi, size_t d) {
+  if (lo >= hi) return kEmpty;
+  bool final = false;
+  if (ps[lo].size() == d) { final = true; ++lo; }
+  Buf out;
+  while (lo < hi) {
+    Label l = ps[lo][d];
+    size_t j = lo + 1;
+    while (j < hi && ps[j][d] == l) ++j;
+    out.push_back({l, build(ps, lo, j, d + 1)});
+    lo = j;
+  }
+  return make(final, out.data(), out.size());
+}
+
+uint64_t Store::count(S s) {
+  if (s == kEmpty) return 0;
+  if (cnt_[s] != ~uint64_t(0)) return cnt_[s];
+  uint64_t c = fin(s);
+  const Arc* x = arcs(s);
+  for (size_t i = 0, n = narcs(s); i < n; ++i) c = std::min<uint64_t>(c + count(x[i].nextstate), uint64_t(1) << 62);
+  return cnt_[s] = c;
+}
+
+// the paths of s whose canonical rank is in [from, until), 0 <= from < until <= count(s)
+S Store::slice(S s, uint64_t from, uint64_t until) {
+  if (from == 0 && until == count(s)) return s;
+  tick();
+  bool final = fin(s) && from == 0;
+  uint64_t off = fin(s);
+  const Arc* x = arcs(s);
+  Buf out;
+  for (size_t i = 0, n = narcs(s); i < n && off < until; ++i) {
+    uint64_t c = count(x[i].nextstate);
+    uint64_t lo = std::max(from, off), hi = std::min(until, off + c);
+    if (lo < hi) out.push_back({x[i].ilabel, slice(x[i].nextstate, lo - off, hi - off)});
+    off += c;
+  }
+  return make(final, out.data(), out.size());
+}
+
+S Store::range(S a, int lo, int hi) {
+  tick();
   // RangeBounds.normalize, MORKL.scala, with the space's size as an Int (as `v.size` is there)
-  int64_t size = int64_t(std::min<uint64_t>(st->count(a), INT32_MAX));
+  int64_t size = int64_t(std::min<uint64_t>(count(a), INT32_MAX));
   auto lower = [&](int64_t b) { return b == 0 ? 0 : b > 0 ? b - 1 : size + b; };
   auto upper = [&](int64_t b) { return b == 0 ? size : (lo == 0 && b > 0) ? b : b > 0 ? b - 1 : size + b; };
   int64_t from = std::min(std::max<int64_t>(lower(lo), 0), size);
   int64_t until = std::min(std::max<int64_t>(upper(hi), 0), size);
   if (until <= from) return kEmpty;
   if (from == 0 && until == size) return a;
-  return st->slice(a, uint64_t(from), uint64_t(until));
+  return slice(a, uint64_t(from), uint64_t(until));
 }
 
-S Ctx::iter(S src, Fn<S(const P&, S)> body) {
-  st->step();
-  if (src == kEmpty) return kEmpty;
-  Store::Arcs x = st->arcs(src);
-  std::vector<Edge> gs;
-  gs.reserve(x.n);
-  for (size_t i = 0; i < x.n; ++i) gs.push_back({x.a[i].ilabel, x.a[i].nextstate});
-  std::vector<S> out;
-  out.reserve(gs.size());
-  P h(1);
-  for (const Edge& g : gs) {
-    h[0] = g.l;
-    out.push_back(body(h, g.t));
-  }
-  if (cfg.lib || cfg.crosscheck) {
-    S r = kEmpty;
-    for (S t : out) r = st->binary(kUnion, r, t);
-    return r;
-  }
-  return st->many(std::move(out));
-}
+// ---- OpenFst's algorithms: the second implementation ---------------------------------------------
+
+struct Lib::Impl {
+  std::vector<VFst> fs;
+  int put(VFst g) { fs.push_back(std::move(g)); return int(fs.size()) - 1; }
+};
+
+Lib::Lib(Store& st) : st_(st), impl_(new Impl) {}
+Lib::~Lib() { delete impl_; }
 
 namespace {
-void key_of(std::vector<S>& k, int site, std::initializer_list<S> fs, std::initializer_list<const P*> fp) {
-  k.clear();
-  k.push_back(site);
-  k.insert(k.end(), fs.begin(), fs.end());
-  for (const P* p : fp) { k.push_back(S(p->size())); k.insert(k.end(), p->begin(), p->end()); }
+
+// a standalone copy of the automaton under `root`
+VFst extract(const Store& st, S root) {
+  VFst g;
+  if (root == kEmpty) { g.SetStart(g.AddState()); return g; }
+  absl::flat_hash_map<S, int> id;
+  std::vector<S> order{root};
+  id[root] = g.AddState();
+  for (size_t q = 0; q < order.size(); ++q) {
+    const Arc* x = st.arcs(order[q]);
+    for (size_t i = 0, n = st.narcs(order[q]); i < n; ++i)
+      if (id.emplace(x[i].nextstate, 0).second) { id[x[i].nextstate] = g.AddState(); order.push_back(x[i].nextstate); }
+  }
+  for (S s : order) {
+    int gs = id[s];
+    if (st.fin(s)) g.SetFinal(gs, Weight::One());
+    const Arc* x = st.arcs(s);
+    for (size_t i = 0, n = st.narcs(s); i < n; ++i) g.AddArc(gs, FArc(x[i].ilabel, x[i].ilabel, Weight::One(), id[x[i].nextstate]));
+  }
+  g.SetStart(0);
+  fst::ArcSort(&g, fst::ILabelCompare<FArc>());
+  return g;
 }
+
+VFst dfa(VFst g) {
+  fst::RmEpsilon(&g);
+  VFst d;
+  fst::Determinize(g, &d);
+  fst::Minimize(&d);
+  fst::ArcSort(&d, fst::ILabelCompare<FArc>());
+  return d;
+}
+
+// Σ*: one final state looping on every label the operand uses
+VFst sigma_star(const VFst& like) {
+  std::vector<Label> ls;
+  for (fst::StateIterator<VFst> si(like); !si.Done(); si.Next())
+    for (fst::ArcIterator<VFst> it(like, si.Value()); !it.Done(); it.Next()) ls.push_back(it.Value().ilabel);
+  std::sort(ls.begin(), ls.end());
+  ls.erase(std::unique(ls.begin(), ls.end()), ls.end());
+  VFst g;
+  g.SetStart(g.AddState());
+  g.SetFinal(0, Weight::One());
+  for (Label l : ls) g.AddArc(0, FArc(l, l, Weight::One(), 0));
+  return g;
+}
+
+VFst connected(VFst g) { fst::Connect(&g); fst::ArcSort(&g, fst::ILabelCompare<FArc>()); return g; }
+
 }  // namespace
 
-S Ctx::iter_m(int site, S src, std::initializer_list<S> fs, std::initializer_list<const P*> fp, Fn<S(const P&, S)> body) {
-  if (!cfg.memo) return iter(src, body);
-  st->step();
-  if (src == kEmpty) return kEmpty;
-  Store::Arcs x = st->arcs(src);
-  std::vector<Edge> gs;
-  gs.reserve(x.n);
-  for (size_t i = 0; i < x.n; ++i) gs.push_back({x.a[i].ilabel, x.a[i].nextstate});
-  std::vector<S> out;
-  out.reserve(gs.size());
-  std::vector<S> k;
-  key_of(k, site, fs, fp);
-  size_t base = k.size();
-  P h(1);
-  for (const Edge& g : gs) {
-    k.resize(base);
-    k.push_back(g.l);
-    k.push_back(g.t);
-    uint64_t kh = Table::of(k);
-    S r;
-    if (st->table.find(k, kh, r)) { out.push_back(r); continue; }
-    h[0] = g.l;
-    r = body(h, g.t);
-    st->table.put(k, kh, r);
-    out.push_back(r);
-  }
+int Lib::base(S s) { return impl_->put(extract(st_, s)); }
+int Lib::none() { VFst g; g.SetStart(g.AddState()); return impl_->put(std::move(g)); }
+int Lib::uni(int a, int b) { VFst A = impl_->fs[a]; fst::Union(&A, impl_->fs[b]); return impl_->put(dfa(std::move(A))); }
+int Lib::inter(int a, int b) { VFst C; fst::Intersect(impl_->fs[a], impl_->fs[b], &C); return impl_->put(connected(std::move(C))); }
+int Lib::sub(int a, int b) { VFst C; fst::Difference(impl_->fs[a], impl_->fs[b], &C); return impl_->put(connected(std::move(C))); }
+int Lib::concat(int a, int b) { VFst A = impl_->fs[a]; fst::Concat(&A, impl_->fs[b]); return impl_->put(dfa(std::move(A))); }
+int Lib::restrict_(int a, int b) {
+  const VFst& A = impl_->fs[a];
+  VFst Bs = impl_->fs[b];
+  fst::Concat(&Bs, sigma_star(A));
+  VFst C;
+  fst::Intersect(A, dfa(std::move(Bs)), &C);
+  return impl_->put(connected(std::move(C)));
+}
+int Lib::raff(int a, int b) {
+  const VFst& A = impl_->fs[a];
+  VFst Bs = impl_->fs[b];
+  fst::Concat(&Bs, sigma_star(A));
+  VFst C;
+  fst::Difference(A, dfa(std::move(Bs)), &C);
+  return impl_->put(connected(std::move(C)));
+}
+int Lib::prefix(const Label* p, size_t n, int a) {
+  VFst P;
+  P.SetStart(P.AddState());
+  for (size_t i = 0; i < n; ++i) { int s = P.AddState(); P.AddArc(s - 1, FArc(p[i], p[i], Weight::One(), s)); }
+  P.SetFinal(P.NumStates() - 1, Weight::One());
+  fst::Concat(&P, impl_->fs[a]);
+  return impl_->put(dfa(std::move(P)));
+}
+
+// a deterministic, epsilon-free acceptor interned into the store
+S Lib::intern(int h) {
+  const VFst& g = impl_->fs[h];
+  if (g.Start() == fst::kNoStateId) return kEmpty;
+  std::vector<S> done(g.NumStates(), -2);
+  std::vector<uint8_t> on(g.NumStates(), 0);
+  auto rec = [&](auto&& self, int s) -> S {
+    if (done[s] != -2) return done[s];
+    if (on[s]) throw Error{"crosscheck", "OpenFst result is cyclic"};
+    on[s] = 1;
+    std::vector<Edge> es;
+    for (fst::ArcIterator<VFst> it(g, s); !it.Done(); it.Next()) {
+      const FArc& a = it.Value();
+      if (a.ilabel == 0 || a.ilabel != a.olabel) throw Error{"crosscheck", "OpenFst result is not an epsilon-free acceptor"};
+      S t = self(self, a.nextstate);
+      if (t != kEmpty) es.push_back({a.ilabel, t});
+    }
+    std::sort(es.begin(), es.end(), [](const Edge& p, const Edge& q) { return p.l < q.l; });
+    for (size_t i = 1; i < es.size(); ++i)
+      if (es[i].l == es[i - 1].l) throw Error{"crosscheck", "OpenFst result is not deterministic"};
+    on[s] = 0;
+    return done[s] = st_.make(g.Final(s) != Weight::Zero(), es.data(), es.size());
+  };
+  return rec(rec, g.Start());
+}
+
+bool Lib::same(int h, S s) {
+  bool err = false;
+  bool eq = fst::Equivalent(dfa(impl_->fs[h]), extract(st_, s), fst::kDelta, &err);
+  return eq && !err;
+}
+
+S mat_lib(Store& st, Lib& L, int h) { (void)st; return L.intern(h); }
+
+void mat_check(Store& st, Lib& L, int h, S got) {
+  (void)st;
+  if (!L.same(h, got)) throw Error{"crosscheck", "a materialization disagrees with OpenFst's algorithms"};
+}
+
+S Acc::done() {
+  if (!arcs_.empty()) parts_.push_back(st_.make(false, arcs_.data(), arcs_.size()));
   if (cfg.lib || cfg.crosscheck) {
-    S r = kEmpty;
-    for (S t : out) r = st->binary(kUnion, r, t);
-    return r;
+    Lib L(st_);
+    int h = L.none();
+    for (S s : parts_) h = L.uni(h, L.base(s));
+    if (cfg.lib) return L.intern(h);
+    S got = st_.many(parts_);
+    mat_check(st_, L, h, got);
+    return got;
   }
-  return st->many(std::move(out));
+  return st_.many(std::move(parts_));
 }
 
-bool Ctx::look(int site, std::initializer_list<S> fs, std::initializer_list<const P*> fp, S& out) {
-  std::vector<S> k;
-  key_of(k, -1 - site, fs, fp);
-  uint64_t kh = Table::of(k);
-  if (cfg.memo && st->table.find(k, kh, out)) return true;
-  st->pending.emplace_back(std::move(k), kh);
-  return false;
-}
+// ---- one evaluation ------------------------------------------------------------------------------
 
-S Ctx::keep(S r) {
-  if (cfg.memo) st->table.put(st->pending.back().first, st->pending.back().second, r);
-  st->pending.pop_back();
-  return r;
-}
+// The table of tabled Iteration bodies and routine calls: keys of any length stored back to back in
+// one arena, open addressing over (hash, offset, length) — no allocation per entry.
+struct Rt::Table {
+  struct Slot { uint64_t h; uint32_t off, len; S r; };
+  std::vector<int32_t> arena;
+  std::vector<Slot> slots = std::vector<Slot>(1 << 10, Slot{0, 0, 0, kEmpty});
+  size_t used = 0;
 
-S Ctx::fold(S src, const P& init, Fn<S(const P&, const P&, S, P&)> body) {
-  st->step();
-  if (src == kEmpty) return kEmpty;
-  Store::Arcs x = st->arcs(src);
-  std::vector<Edge> gs;
-  gs.reserve(x.n);
-  for (size_t i = 0; i < x.n; ++i) gs.push_back({x.a[i].ilabel, x.a[i].nextstate});
-  std::vector<S> out;
-  out.reserve(gs.size());
-  P acc = init, next, h(1);
-  for (const Edge& g : gs) {               // sorted arcs: the canonical order of the groups
-    h[0] = g.l;
-    out.push_back(body(acc, h, g.t, next));
-    acc.swap(next);
+  static uint64_t hash(const Key& k) {
+    uint64_t h = 0x9e3779b97f4a7c15ULL ^ k.size();
+    for (uint32_t i = 0; i < k.size(); ++i) h = mix(h ^ uint32_t(k[i])) + i;
+    return h | 1;                                        // 0 marks a free slot
   }
-  if (cfg.lib || cfg.crosscheck) {
-    S r = kEmpty;
-    for (S t : out) r = st->binary(kUnion, r, t);
-    return r;
+  void place(const Slot& e) {
+    size_t mask = slots.size() - 1;
+    size_t i = e.h & mask;
+    while (slots[i].h != 0) i = (i + 1) & mask;
+    slots[i] = e;
   }
-  return st->many(std::move(out));
-}
-
-S Ctx::fix(S init, Fn<S(S)> body) {
-  S cur = init;
-  for (;;) {
-    st->step();
-    S nxt = st->binary(kUnion, cur, body(cur));
-    if (nxt == cur) return cur;            // canonical: equal spaces are equal states
-    cur = nxt;
+  bool find(const Key& k, uint64_t h, S& out) const {
+    size_t mask = slots.size() - 1;
+    for (size_t i = h & mask; slots[i].h != 0; i = (i + 1) & mask) {
+      const Slot& e = slots[i];
+      if (e.h == h && e.len == k.size() && std::equal(k.begin(), k.end(), arena.begin() + e.off)) { out = e.r; return true; }
+    }
+    return false;
   }
+  void put(const Key& k, uint64_t h, S r) {
+    Slot e{h, uint32_t(arena.size()), uint32_t(k.size()), r};
+    arena.insert(arena.end(), k.begin(), k.end());
+    if (2 * (++used) > slots.size()) {
+      std::vector<Slot> old(slots.size() * 2, Slot{0, 0, 0, kEmpty});
+      old.swap(slots);
+      for (const Slot& o : old) if (o.h != 0) place(o);
+    }
+    place(e);
+  }
+};
+
+Rt::Rt() : table(new Table) {}
+Rt::~Rt() { delete table; }
+
+bool Rt::look(const Key& k, S& out) { return cfg.memo && table->find(k, Table::hash(k), out); }
+void Rt::keep(const Key& k, S r) { if (cfg.memo) table->put(k, Table::hash(k), r); }
+
+Frame::Frame(Rt& r) : rt(r) {
+  if (++rt.depth > cfg.max_depth) { --rt.depth; throw Error{"stack", "routine call depth"}; }
+  rt.tick();
 }
 
-P Ctx::unbound_p(const char* name) { throw Error{"unbound", std::string("path ref ") + name + " not resolved"}; }
-S Ctx::unbound_s(const char* name) { throw Error{"unbound", std::string("space mention ") + name + " not resolved"}; }
-S Ctx::no_routine(const char* name) { throw Error{"routine", std::string("routine ") + name + " not defined"}; }
+const Path& unbound_path(const char* name) { throw Error{"unbound", std::string("path ref ") + name + " not resolved"}; }
+S unbound_space(const char* name) { throw Error{"unbound", std::string("space mention ") + name + " not resolved"}; }
+S no_routine(const char* name) { throw Error{"routine", std::string("routine ") + name + " not defined"}; }
 
-Frame::Frame(Ctx& c) : c(c) {
-  if (++c.depth > cfg.max_depth) { --c.depth; throw Error{"stack", "routine call depth"}; }
-}
-
-// ---- the batch runner --------------------------------------------------------------------------
+// ---- the batch runner ----------------------------------------------------------------------------
 //
-// `<binary> <data> [--crosscheck] [--lib] [--no-memo] [--millis N] [--steps N] [--states N] [--after ID] [--counts]`
+// `<binary> <data> [--crosscheck] [--lib] [--no-memo] [--millis N] [--steps N] [--states N] [--depth N]
+//                  [--after ID] [--counts]`
 //
 // The data file is a sequence of cases:
 //   C <id> <program> <reps>
@@ -847,16 +658,17 @@ struct Reader {
     while (p < end && *p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0');
     return neg ? -v : v;
   }
-  P path() {
+  Path path() {
     int64_t n = num();
-    P r(n);
-    for (int64_t i = 0; i < n; ++i) r[i] = Label(num());
+    Path r;
+    r.reserve(uint32_t(n));
+    for (int64_t i = 0; i < n; ++i) r.push_back(Label(num()));
     return r;
   }
-  std::vector<P> paths() {
+  std::vector<Path> paths() {
     int64_t m = num();
-    std::vector<P> r;
-    r.reserve(m);
+    std::vector<Path> r;
+    r.reserve(size_t(m));
     for (int64_t i = 0; i < m; ++i) r.push_back(path());
     return r;
   }
@@ -864,8 +676,8 @@ struct Reader {
 
 struct CaseIn {
   int64_t id = 0, prog = 0, reps = 1;
-  std::vector<P> consts, refs;
-  std::vector<std::vector<P>> lits, mens;
+  std::vector<Path> consts, refs;
+  std::vector<std::vector<Path>> lits, mens;
 };
 
 struct Args {
@@ -935,29 +747,26 @@ void* run_all(void* vp) {
           int(c.refs.size()) != pg.nrefs || int(c.mens.size()) != pg.nmens)
         throw Error{"input", "inputs do not match the program"};
       int64_t best = INT64_MAX, first = 0;
-      std::unique_ptr<Store> st;
+      std::unique_ptr<Rt> rt;
       S res = kEmpty;
       for (int64_t rep = 0; rep < c.reps; ++rep) {
-        st = std::make_unique<Store>();
-        Ctx ctx{st.get()};
-        ctx.consts = c.consts;
-        ctx.refs = c.refs;
-        for (auto& ps : c.lits) ctx.lits.push_back(st->build(ps, 0, ps.size(), 0));
-        for (auto& ps : c.mens) ctx.mens.push_back(st->build(ps, 0, ps.size(), 0));
-        st->budget_steps = cfg.steps;
+        rt = std::make_unique<Rt>();
+        rt->consts = c.consts;
+        rt->refs = c.refs;
+        for (auto& ps : c.lits) rt->lits.push_back(rt->st.build(ps, 0, ps.size(), 0));
+        for (auto& ps : c.mens) rt->mens.push_back(rt->st.build(ps, 0, ps.size(), 0));
         int64_t t0 = now_ns();
-        st->deadline = t0 + cfg.millis * 1'000'000;
-        st->work = 0;
-        res = pg.run(ctx);
+        rt->st.start(t0 + cfg.millis * 1'000'000);
+        res = pg.run(*rt);
         int64_t dt = now_ns() - t0;
         if (rep == 0) first = dt;
         best = std::min(best, dt);
       }
-      uint64_t n = st->count(res);
+      uint64_t n = rt->st.count(res);
       out += "C " + std::to_string(c.id) + " ok " + std::to_string(n) + " " + std::to_string(best) + " " +
-             std::to_string(first) + " " + std::to_string(st->fin.size()) + "\n";
+             std::to_string(first) + " " + std::to_string(rt->st.size()) + "\n";
       if (!counts) {
-        st->paths(res, [&](const P& p) {
+        rt->st.paths(res, [&](const Path& p) {
           out += std::to_string(p.size());
           for (Label l : p) { out += ' '; out += std::to_string(l); }
           out += '\n';
@@ -980,8 +789,8 @@ void* run_all(void* vp) {
 }  // namespace
 
 int run_main(int argc, char** argv, const Program* programs, int n) {
-  // evaluation runs on a thread with a large stack: routines recurse natively, and the store's
-  // walks recurse once per path item
+  // evaluation runs on a thread with a large stack: routines recurse natively, and materialization
+  // recurses once per path item
   Args a{argc, argv, programs, n};
   pthread_attr_t attr;
   pthread_attr_init(&attr);

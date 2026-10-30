@@ -12,7 +12,7 @@ import FstBackend.*
  *  every test is skipped by `assume`, saying which is missing.  The whole-suite run — every `eval` of
  *  every test, in thirteen targets — is FstRun.scala's; this suite checks native programs of each
  *  dialect (which the captured run reaches only through translations), the routine programs with the
- *  self-call short-cut, and the native operations against OpenFst's own algorithms. */
+ *  self-call short-cut, and the native materialization against OpenFst's own algorithms. */
 class FstBackendCheck extends FunSuite:
   override val munitTimeout = Duration(60, "min")
   import WSpace.*
@@ -31,7 +31,8 @@ class FstBackendCheck extends FunSuite:
     Vector.tabulate(n) { i =>
       val p = WProgram(randProg(depth, Vector("x", "y"), Vector("p"), word, r))
       val e = randEnv(p, word, r)
-      (Job(first + i, transpile(p, e), e, labels(p, e)), WEval.run(p, e))
+      val l = labels(p, e)
+      (Job(first + i, transpile(p, e, l), e, l), WEval.run(p, e))
     }
 
   private def check(label: String, jobs: Seq[(Job[?], Set[?])], options: Seq[String] = Nil): Unit =
@@ -58,11 +59,11 @@ class FstBackendCheck extends FunSuite:
     check("random programs", everyDialect(300))
   }
 
-  test("every native binary operation agrees with OpenFst's own algorithms (--crosscheck)") {
+  test("every materialization agrees with OpenFst's own algorithms (--crosscheck)") {
     check("crosscheck", everyDialect(120), Seq("--crosscheck"))
   }
 
-  test("evaluating with OpenFst's algorithms instead of the native operations (--lib) gives the same values") {
+  test("materializing with OpenFst's algorithms instead of the native walk (--lib) gives the same values") {
     check("openfst-lib", everyDialect(120), Seq("--lib"))
   }
 
@@ -95,13 +96,13 @@ class FstBackendCheck extends FunSuite:
 
   test("grounded functions are refused, not approximated") {
     val (_, p, e) = handWritten.find(_._1.startsWith("grounded")).get
-    intercept[Unsupported](transpile(p, e))
+    intercept[Unsupported](transpile(p, e, Labels.symbolsFor(p, e)))
   }
 
   test("programs that differ only in their constants share one compiled function") {
     val a = WProgram(Union(Literal(Set(Bits.parse("01"))), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("1")))))
     val b = WProgram(Union(Literal(Set(Bits.parse("1110"), Bits.empty)), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("00")))))
     val e = WEnv[Bits](Map.empty, Map(SpaceMention("x") -> Set(Bits.parse("0"))))
-    assertEquals(transpile(a, e).code, transpile(b, e).code)
-    assertNotEquals(transpile(a, e).consts, transpile(b, e).consts)
+    assertEquals(transpile(a, e, Labels.bits).code, transpile(b, e, Labels.bits).code)
+    assertNotEquals(transpile(a, e, Labels.bits).consts, transpile(b, e, Labels.bits).consts)
   }

@@ -1,0 +1,103 @@
+# cornerstone nqueens, target symbols: the optimized operation graph of each compiled routine
+== #main()
+Routine[#main](): space
+0 Literal[lit#242](): space
+1 Constant[4](): path
+2 Unwrap[]((0,0), (0,1)): space
+3 Empty[](): space
+4 Constant[1](): path
+5 Unwrap[]((0,3), (0,4)): space
+6 Subtraction[]((0,2), (0,5)): space
+7 Constant[lit64:](): path
+8 Iteration[q]((0,6)): space
+  0 ExtractPathRef[q](): path
+  1 ExtractSpaceMention[_](): space
+  2 Call[aoe]((1,0), (0,4), (0,1)): space
+  3 Union[]((1,2), (0,3)): space
+  4 Wrap[]((1,3), (0,7)): space
+  5 Wrap[]((1,4), (1,0)): space
+9 Constant[2](): path
+10 Iteration[0hedb19d4b]((0,8)): space
+  0 ExtractPathRef[0hedb19d4b](): path
+  1 ExtractSpaceMention[taken](): space
+  2 Unwrap[]((1,1), (0,9)): space
+  3 Subtraction[]((0,2), (1,2)): space
+  4 Iteration[q]((1,3)): space
+    0 ExtractPathRef[q](): path
+    1 ExtractSpaceMention[_](): space
+    2 Call[aoe]((2,0), (0,9), (0,1)): space
+    3 Union[]((2,2), (1,1)): space
+    4 Wrap[]((2,3), (1,0)): space
+    5 Wrap[]((2,4), (2,0)): space
+11 Constant[3](): path
+12 Iteration[0hec003589]((0,10)): space
+  0 ExtractPathRef[0hec003589](): path
+  1 ExtractSpaceMention[r0hec003589](): space
+  2 Iteration[1hec003589]((1,1)): space
+    0 ExtractPathRef[1hec003589](): path
+    1 ExtractSpaceMention[taken](): space
+    2 Unwrap[]((2,1), (0,11)): space
+    3 Subtraction[]((0,2), (2,2)): space
+    4 Concat[]((1,0), (2,0)): path
+    5 Iteration[q]((2,3)): space
+      0 ExtractPathRef[q](): path
+      1 ExtractSpaceMention[_](): space
+      2 Call[aoe]((3,0), (0,11), (0,1)): space
+      3 Union[]((3,2), (2,1)): space
+      4 Wrap[]((3,3), (2,4)): space
+      5 Wrap[]((3,4), (3,0)): space
+13 Iteration[0hea4ecdc7]((0,12)): space
+  0 ExtractPathRef[0hea4ecdc7](): path
+  1 ExtractSpaceMention[r0hea4ecdc7](): space
+  2 Iteration[1hea4ecdc7]((1,1)): space
+    0 ExtractPathRef[1hea4ecdc7](): path
+    1 ExtractSpaceMention[r1hea4ecdc7](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[2hea4ecdc7]((2,1)): space
+      0 ExtractPathRef[2hea4ecdc7](): path
+      1 ExtractSpaceMention[taken](): space
+      2 Unwrap[]((3,1), (0,1)): space
+      3 Subtraction[]((0,2), (3,2)): space
+      4 Concat[]((2,2), (3,0)): path
+      5 Iteration[q]((3,3)): space
+        0 ExtractPathRef[q](): path
+        1 ExtractSpaceMention[_](): space
+        2 Call[aoe]((4,0), (0,1), (0,1)): space
+        3 Union[]((4,2), (3,1)): space
+        4 Wrap[]((4,3), (3,4)): space
+        5 Wrap[]((4,4), (4,0)): space
+== aoe(r, c, n)
+Routine[aoe](): space
+0 ExtractPathRef[r](): path
+1 ExtractPathRef[c](): path
+2 ExtractPathRef[n](): path
+3 Literal[lit#242](): space
+4 Unwrap[]((0,3), (0,2)): space
+5 Singleton[]((0,0)): space
+6 Literal[lit#243](): space
+7 Unwrap[]((0,6), (0,1)): space
+8 Unwrap[]((0,6), (0,0)): space
+9 Literal[lit#244](): space
+10 Unwrap[]((0,9), (0,0)): space
+11 Unwrap[]((0,9), (0,1)): space
+12 Iteration[i]((0,4)): space
+  0 ExtractPathRef[i](): path
+  1 ExtractSpaceMention[_](): space
+  2 Singleton[]((1,0)): space
+  3 Wrap[]((1,2), (0,1)): space
+  4 Wrap[]((0,5), (1,0)): space
+  5 Union[]((1,3), (1,4)): space
+  6 Unwrap[]((0,7), (1,0)): space
+  7 Unwrap[]((0,8), (1,0)): space
+  8 Composition[]((1,6), (1,7)): space
+  9 Union[]((1,5), (1,8)): space
+  10 Unwrap[]((0,10), (1,0)): space
+  11 Composition[]((1,6), (1,10)): space
+  12 Union[]((1,9), (1,11)): space
+  13 Unwrap[]((0,11), (1,0)): space
+  14 Composition[]((1,13), (1,7)): space
+  15 Union[]((1,12), (1,14)): space
+  16 Composition[]((1,13), (1,10)): space
+  17 Union[]((1,15), (1,16)): space
+13 Composition[]((0,4), (0,4)): space
+14 Intersection[]((0,12), (0,13)): space

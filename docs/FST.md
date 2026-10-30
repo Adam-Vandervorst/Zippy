@@ -1,15 +1,19 @@
 # The C++ back-end over OpenFst
 
 Zippy programs in all three dialects — Zippy_symbols (`Space`), Zippy_bits and Zippy_bytes (docs/WORDS.md)
-— can be transpiled to C++ and run on [OpenFst](https://github.com/google-research/openfst). This back-end
+— can be compiled to C++ and run on [OpenFst](https://github.com/google-research/openfst). This back-end
 replaces the trie with a finite-state automaton.
+- **What it compiles.** The compiler starts from the optimized operation graph.
+- **What it emits.** Binders become loops. The set algebra between two stored values becomes one
+  lazily composed automaton, walked once.
+- **Where values live.** Stored values are states of one hash-consed OpenFst `VectorFst`.
 
 | file | what it is |
 | --- | --- |
-| [`cpp/zippy_fst.h`](../cpp/zippy_fst.h) | the API transpiled programs are written against (no OpenFst in it) |
-| [`cpp/zippy_fst.cc`](../cpp/zippy_fst.cc) | the store, every operation, OpenFst's algorithms as a second implementation, the batch runner |
+| [`cpp/zippy_fst.h`](../cpp/zippy_fst.h) | what compiled programs are written against: the store's inline reads, the lazy views, `mat`, loops and tables (no OpenFst in it) |
+| [`cpp/zippy_fst.cc`](../cpp/zippy_fst.cc) | the store and its memoised operations, OpenFst's algorithms as a second implementation, the batch runner |
 | [`cpp/CMakeLists.txt`](../cpp/CMakeLists.txt) | builds `libzippy_fst`, with OpenFst (and the Abseil it fetches) as a sub-project |
-| [`src/main/scala/FstBackend.scala`](../src/main/scala/FstBackend.scala) | the transpiler, the dialects' labels, batches (compile, run, decode) |
+| [`src/main/scala/FstBackend.scala`](../src/main/scala/FstBackend.scala) | the compiler (optimized operation graph to C++), the dialects' labels, batches (compile, run, decode) |
 | [`src/main/scala/FstRun.scala`](../src/main/scala/FstRun.scala) | replays a captured test run on the back-end, in thirteen targets |
 | [`src/test/scala/FstBackendCheck.scala`](../src/test/scala/FstBackendCheck.scala) | native programs of each dialect, routines, and the two implementations against each other |
 | [`src/test/scala/CornerstoneFst.scala`](../src/test/scala/CornerstoneFst.scala) | the seven cornerstones' C++ in every target, and their cases at larger sizes for timing (§6.3) |
@@ -46,101 +50,161 @@ In each dialect label order is item order. The sorted arcs therefore give the ca
 ε first, then by first item. This is the order `Range` slices by and `Fold` visits groups in, so
 neither has to sort.
 
-## 2. Operations
+## 2. Compilation
 
-Every constructor is a native operation on the automaton. None of them enumerates paths.
+`FstBackend.transpile(p, env, labels)` compiles from the artifact the operation-graph executor (`execT`)
+runs, not from the expression tree:
 
-| constructor | operation |
+1. **One front end for the three dialects.** Bits and bytes are read as symbols, item for item
+   (`BitsAsSymbols`, `BytesAsSymbols`). The program is unchanged, and the dialect only decides the
+   labels.
+2. **Calls, lowered with bounded inlining.** A union-saturating self-recursion, or a mutually
+   recursive SCC, becomes a `Fixpoint` as in `lowerCalls`. An acyclic routine is inlined only when
+   no call of it sits inside a loop body, and it is called once or its body with every inlined
+   callee expanded stays under 64 nodes. Everything else stays a routine.
+   - Inlining every acyclic routine, as `lowerCalls` does, is exponential in the translated
+     programs. Their Iterations are chains of decoder routines, each calling the next once per item,
+     and puzzle15 in `fibonacci-unrolled` came to 915 MB of C++.
+   - A routine called inside a loop is called once per group, and its call table makes a repeated
+     call a lookup.
+   - A call is inlined by one simultaneous, capture-avoiding substitution (`Subst.apply`), binding
+     parameters as `eval`'s `Call` does. MORKL's `Lower.inline`, which `inlineCalls` and
+     `lowerCalls` run, substitutes one parameter at a time. An argument that names a later
+     parameter is then substituted twice: for `f(q; s0, s1) = s0`, the call `f("a.b"; S"s1", X)`
+     becomes `X` instead of `S"s1"`. The replay of SpatialSoundnessHunt's random programs found
+     this (§6.1). A routine whose body has free names of its own is not inlined, since `eval`
+     leaves those unbound in a callee.
+3. **`transpile` builds the operation graph and `optimize` optimizes it** (MORKL.scala): loop
+   invariants are hoisted out of their loops (`push_out`) and common subexpressions are shared
+   (`optimize_sharing`), to a fixed point. `transpile` gains one opt-in case for this back-end:
+   `Fold`, a scope whose result node is `FoldStep(body, Singleton(update))`.
+4. **Each graph is emitted as C++**, a node's code written where the node is first needed, so a
+   node nothing reads costs nothing:
+   - **Loops.** An `Iteration` or `Fold` scope is a `for` over the arcs of its source, and a
+     `Fixpoint` is a `for (;;)` until the state id stops changing. Binders are plain locals: the
+     head is the arc's label and the group's rest is the arc's target, so binding it is free.
+   - **Results built from arcs.** A loop whose body wraps its result in its own head (`Wrap(X, h)`,
+     `h x X`) adds one arc per group. Heads arrive in order, so those arcs already form the result
+     state; nothing is merged.
+   - **One lazy automaton per materialization.** The set algebra between two materializations is a
+     single view, described in §3.
+   - **Materialization only where it must happen:** a value used twice or inside a loop, a scope's
+     result, a routine argument, `Range`'s operand, the right operand of a `Composition`, a loop's
+     source.
+   - **Routines are C++ functions** with call tables, `eval`'s self-call short-cut included. The
+     short-cut is decided by the same syntactic test: the arguments are re-evaluated in the callee,
+     in order, and if each equals what was passed the body's left side is returned.
+   - **Deep nests are outlined.** When loops nest 20 deep in one function, the next loop becomes a
+     function of its own. Its parameters are exactly the outer values it reads. A C++ compiler's
+     time grows with the depth of a function's nested scopes. The bytes→bits(interned4) translation
+     of the 15-puzzle nests about a thousand loops, and as one function it took GCC 5 minutes at
+     `-O0` and over 40 at `-O2`. Outlined, it takes 81 s at `-O2`.
+
+**Tabling.** Evaluation is pure, since grounded functions are refused. Three kinds of result are
+therefore tabled by what they actually read:
+- **A group** of a loop inside a `Fixpoint` or a recursive routine, keyed by its head, its rest and
+  the outer values the loop reads. The next round of a fixpoint meets most groups again.
+- **A whole loop** nested inside another loop, keyed by its inputs and the outer values it reads.
+  This is the memo an inlined routine body had as a call.
+- **A routine call**, keyed by its arguments. A call still in progress is never in its table.
+
+Loop tables are keyed by the loop's **structure**, not its position. Copies of one loop therefore
+share a table: a routine's body, and the short-cut's re-evaluation of its arguments. `--no-memo`
+turns all tabling off.
+
+**No data in the code.** Path constants, literals and main's free refs and mentions are bound by
+position at run time (`K`, `L`, `R`, `M`). Programs that differ only in their constants share one
+compiled function, and a batch compiles each distinct program once. An unbound name, or an
+undefined routine, throws where evaluation reaches it, as in `eval`.
+
+`FstBackend.Batch` compiles many programs into one binary, at `-O2`, and runs their cases from a
+data file. The binary links `libzippy_fst`, which contains OpenFst and Abseil statically.
+- Each case is evaluated in a fresh store, with its inputs built before the clock starts, on a thread
+  with a 4 GB stack.
+- A step and wall-clock budget, a store-size budget and a routine-depth bound turn a runaway case
+  into a verdict.
+- A binary that dies anyway is resumed after the case it died on.
+
+## 3. Lazy automata
+
+A **view** is a value describing an automaton built from other automata. It is one C++ type per
+fused expression, such as `Int<Sub<UnionN<Res<Base, UnionN<Res<Base, Base>>>>, Base>, Base>` for aunt's
+loop body, and
+its **state** is the tuple of its operands' states:
+
+| view | constructor | state |
+| --- | --- | --- |
+| `Base` | a stored space | its state id |
+| `Uni`, `Int`, `Sub` | `\/`, `/\`, `\` | both operands' states |
+| `UnionN<Base>` | a union of three or more operands | their stored states, merged k ways with a heap |
+| `Res` | restriction | both, and a flag once the prefix side has accepted (then the left side is kept whole) |
+| `Raf` | raffination | both; a state whose right side accepts is dead |
+| `Cat` | `x`, the right side stored | (left state, B, the union of the B-states reached past each point where the left accepted). The union is one stored state, so a state is three ints however deep compositions nest |
+| `Wrap` | `Wrap`, `Singleton`, `h x X` | the path still to come, then the operand |
+| `UnionN` | `TailsUnion` | the root's children; `TailsUnion` of a `UnionN` is one flat `UnionN` again |
+| `IntN` | `TailsIntersection` | the stored operand's children |
+
+`Unwrap` is not a view: it is the operand's **derivative**, one `step` per path item.
+
+Each view knows:
+- `final`, whether it accepts ε;
+- `dead`, whether it is empty by its structure;
+- `base(s)`, whether a state is exactly one stored state. Then it is taken by id and never walked, as
+  the zipper executor takes a `Lit` by pointer.
+- its children, in label order, as an iterator whose child states are of the same type.
+
+`zf::mat` walks a view once and builds each result state bottom-up through the store's unique
+table, memoised so that a DAG is walked as a DAG. There are three cases:
+- **A view of exactly two stored states** (`Uni<Base, Base>`, `Cat<Base>`, `UnionN<Base>`, …) is handed
+  to the store's own memoised operation.
+- **Any other view built from stored states alone** is memoised for the whole evaluation, one table
+  per view type. Like the computed table of a BDD package, it is shared across materializations:
+  the next round of a fixpoint and the next group of a loop meet most of their states again.
+- **A view holding a path** (`Wrap`, whose state points into a path the generated code holds) is
+  memoised per walk, since the same pointer can later hold another path.
+
+A `Fixpoint` round stores its step, one fused walk, and unions it with `cur` through the store, so
+that union's memo also outlives the round.
+
+Deadness is only structural: `x /\ y` can be live in structure and empty in fact. Every walk is
+correct regardless, since an empty child materializes to nothing. `TailsIntersection` is the
+exception, because its *set of groups* matters: an empty group would empty the intersection. It
+therefore stores its operand and intersects the groups that are really there. A random program in
+FstBackendCheck caught the version that did not.
+
+**Where the time went.** `perf` on the cornerstones and the benchmarks settled these choices:
+
+| change | effect |
 | --- | --- |
-| `Union`, `Intersection`, `Subtraction` | product walk: merge the two sorted arc lists, recurse on matching labels, `make` the result bottom-up |
-| `Restriction` (`x ◁ y`) | the ∩ walk against `y·Σ*`: at a final state of `y`, return `x`'s state whole |
-| `Raffination` | the \ walk against `y·Σ*`: at a final state of `y`, return ∅ |
-| `Composition` | hang `y` below each final state of `x` (`x·y`, a union with `y` where `x` is final) |
-| `Wrap`, `Singleton` | a chain of `make`s above the space (above `{ε}`) |
-| `Unwrap` | descend along the path: one binary search per item |
-| `Iteration`, `Fold` | one body call per arc of the root, in label order; the n bodies' results are joined by one n-ary merge |
-| `TailsUnion` | the n-ary merge of the root's targets |
-| `TailsIntersection` | ∩ folded over the root's targets |
-| `Fixpoint` | rounds of `cur ∪ body(cur)` until the id repeats |
-| `Range` | per-state path counts, then a descent that keeps only the ranks in `[from, until)`: O(depth × branching) |
-| `Call` | a C++ function per routine (and per argument count actually used), with `eval`'s self-call short-cut decided by the same syntactic test |
+| bounded inlining | puzzle15 `fibonacci-unrolled`: 915 MB of C++ to 7.0 MB |
+| routines called in loops stay tabled functions, nested loops are tabled whole | n-queens n=8: 29.6 ms to 6.6 ms (`aoe(q, k, n)` is computed once per `q`) |
+| a `Cat` state is three ints (its B-tails one stored union) | gol on a 16×16 soup: 1.79 to 0.76 ms; puzzle15 layer 8: 225 to 106 ms |
+| a union of three or more operands is one k-way merge of their stored values, not a binary tree of views | puzzle15 in `fibonacci`: 15.0 to 3.7 ms (its `superpose` is a union of sixteen alternatives) |
+| views of stored states memoised for the whole evaluation, and a fixpoint's union with `cur` done by the store | the transitive closures of GraphBench and SCOptBench: 12.9 to 6.8 ms and 11.2 to 5.3 ms |
+| nested `TailsUnion`s stay one flat union | aunt at 1,000 people in bytes→bits(interned4): 15.5 s to about 60 ms (a symbol's `TailsUnion` there is 32 bit-level ones) |
+| loops nested 20 deep are outlined | the deepest translated program: over 40 minutes of `-O2` compilation to 81 s |
 
-Each binary operation is **memoised** per pair of states, like the computed table of a BDD package.
-Work shared between sub-spaces, or between the rounds of a fixpoint, is done once.
-
-**Tabling.** Evaluation is pure: grounded functions are refused, see §3. So two more results are
-tabled by what they actually depend on:
-
-- an `Iteration` body, keyed by (site, head, rest state, the body's free variables);
-- a routine call, keyed by (variant, arguments).
-
-A group met again costs a hash lookup. That happens in the next round of a fixpoint, or in the next
-call of a recursive routine, whenever the group's rest is the same state. Hash-consing is what makes
-that "same" frequent. A call still in progress is never in its table. `--no-memo` turns tabling off.
-
-**Where the time went.** Profiling (`perf`) on the benchmark workloads led to three changes:
-
-- **The n-ary merge.** It used to sort every operand's arcs. Now it checks first whether they are
-  already in order: an Iteration whose bodies begin with their own head produces them in order.
-  Otherwise it counting-sorts them, since labels are small dense integers. This halved a
-  transitive-closure workload, from 24.9 to 13.9 ms.
-- **Arc access.** Arcs are read through pointers cached when a state is made, not through OpenFst's
-  iterator. Taken with the merge change, the 19 TrieBench workloads went from 58 to 42 ms.
-- **The table.** Tabled bodies and calls are keyed in one arena with open addressing, not in a map
-  with vector keys. Lookups were 31% of a bit-dialect profile, and the bit-dialect TrieBench
-  workloads went from 237 to 205 ms.
-
-Two other changes were tried and dropped:
-
-- OpenFst's `PoolAllocator` for the store's states made no difference.
-- Bypassing `VectorFst`'s per-arc property bookkeeping needs its private implementation.
-
-## 3. Transpilation
-
-`FstBackend.transpile(p, env)` turns a `WProgram[W]` into a C++ function `zf::S run(zf::Ctx&)` plus a
-function per routine variant:
-
-- **straight-line, flat code.** Every node becomes one statement that binds a local. Every binder
-  body (`Iteration`, `Fold`, `Fixpoint`) becomes a top-level function, closed over a struct of the
-  locals it uses. Two earlier versions were impossible to compile:
-  - nested expressions gave one benchmark program a 2.6 MB single expression;
-  - nested lambdas gave a bytes→bits translation, nesting about 480 binders, a 40 MB function.
-
-  GCC could not compile either in minutes.
-- **common subexpressions** within a block are bound once. The block's bindings do not change and
-  evaluation is pure.
-- **no data in the code.** Path constants, literals and main's free refs and mentions are bound by
-  position at run time (`K`, `L`, `R`, `M` in the data file). Programs that differ only in their
-  constants share one compiled function, and a batch compiles each distinct program once.
-- **scoping exactly as `eval`'s.** `_` is never bound by a binder, routine parameters are bound
-  wholesale (later duplicates win, missing arguments stay unbound), and an unbound name throws when
-  evaluation reaches it.
-- **grounded functions are refused** (`Unsupported`). They are host closures with no C++
-  counterpart.
-
-`FstBackend.Batch` compiles many programs into one binary. That binary links `libzippy_fst`, which
-contains OpenFst and Abseil statically, and runs its cases from a data file. Each case is evaluated
-in a fresh store, its inputs built before the clock starts, on a thread with a 4 GB stack. A per-case
-step and wall-clock budget, a store-size budget and a routine-depth bound turn runaway cases into
-verdicts instead of crashes. A binary that dies anyway is resumed after the case it died on.
+In what remains of those profiles, `Store::make` (hash-consing into `VectorFst`, OpenFst's arc
+bookkeeping included) is the largest single cost, 9–15%.
 
 ## 4. OpenFst's algorithms: the second implementation
 
-Every binary operation can also be computed by OpenFst's own algorithms, on standalone copies of the
-operands:
+Every materialization can also be computed by OpenFst's own algorithms, on standalone copies of the
+stored operands. Each view describes itself as the composition of algorithms it denotes:
 
-| constructor | OpenFst |
+| view | OpenFst |
 | --- | --- |
-| `Union` | `Union` → `RmEpsilon` → `Determinize` → `Minimize` |
-| `Intersection` | `Intersect` → `Connect` |
-| `Subtraction` | `Difference` → `Connect` |
-| `Composition` | `Concat` → `RmEpsilon` → `Determinize` → `Minimize` |
-| `Restriction` | `Intersect` with `Determinize(Concat(y, Σ*))` |
-| `Raffination` | `Difference` with `Determinize(Concat(y, Σ*))` |
+| `Uni`, `UnionN` | `Union` → `RmEpsilon` → `Determinize` → `Minimize` |
+| `Int`, `IntN` | `Intersect` → `Connect` |
+| `Sub` | `Difference` → `Connect` |
+| `Cat`, `Wrap` | `Concat` → `RmEpsilon` → `Determinize` → `Minimize` |
+| `Res` | `Intersect` with `Determinize(Concat(y, Σ*))` |
+| `Raf` | `Difference` with `Determinize(Concat(y, Σ*))` |
 
-- `--crosscheck` computes both and requires `Equivalent` to hold.
-- `--lib` evaluates with OpenFst's results, interned back into the store. It is the `openfst-lib`
-  column of the benchmark, which measures what the native operations buy.
+- `--crosscheck` computes both and requires `Equivalent` to hold, at every materialization and at
+  every loop's union of group results.
+- `--lib` evaluates with OpenFst's results, interned back into the store. It is the "OpenFst
+  algorithms" column of the benchmarks, which measures what the native walk buys.
 
 ## 5. Building and running
 
@@ -168,110 +232,126 @@ java -Xss512M -cp "$(cat target/test-runtime/classpath.txt)" morkl.FstRun <cases
   bytes (recursive and unrolled), interned 4- and 1-byte ids, then bits→bytes, bits→symbols,
   bytes→bits and bytes→symbols on translated programs.
 
-Options select targets, suites, executors and a sample of cases. `--reps` repeats evaluations for
-timing, `--jvm` times `eval`, `evalI` and `execZ` on the same cases, and `--runner` passes
-`--crosscheck`, `--lib` or `--no-memo` to the runners.
+Options select targets, suites, executors and a sample of cases:
+- `--reps` repeats evaluations for timing.
+- `--jvm` times `eval`, `evalI` and `execZ` on the same cases.
+- `--opt` sets the generated code's optimization level (`-O2`).
+- `--runner` passes `--crosscheck`, `--lib` or `--no-memo` to the runners.
+- The cornerstones' code and timing cases come from `Test/runMain morkl.CornerstoneFst <dir>` (§6.3).
 
 ## 6. Results
 
-All runs below are from one `cpu-h4d-xlarge` compute node, on 2026-10-29:
+All runs below are from `cpu-h4d-xlarge` compute nodes, on 2026-10-29:
 
 - 2 × AMD EPYC 9B45 (192 cores), 1.4 TiB RAM, Ubuntu 24.04.5;
-- GCC 13.3.0 (generated code at `-O0`, the runtime at `-O2`), CMake 3.28.3, OpenJDK 21.0.12;
+- GCC 13.3.0, CMake 3.28.3, OpenJDK 21.0.12. Generated code is compiled at `-O2` for every timing and
+  at `-O1` for the correctness replays; the runtime is at `-O2`.
 - OpenFst `5c887c63` (2026-10-26) with the Abseil it fetches (20260817.0);
 - the tree's own toolchain: sbt 2.0.8, z3 5.1.0, Vampire 5.1.0, egglog 3.0.0.
 
+**"Before"** in the tables is this back-end's first version, measured the same way on the same
+workloads. It transpiled the expression tree: one memoised store operation per node, every binder
+body a function closed over an environment struct, and every Iteration body and call tabled.
+
 ### 6.1 Every test on the back-end
 
-The full suite ran once with every top-level evaluation captured: `-Dzippy.words.capture`, with
-`maxPaths` raised to 5,000,000.
+The full suite ran with every top-level evaluation of `eval`, `evalI` and `execZ` captured:
+`-Dzippy.words.capture`, with `maxPaths` raised to 5,000,000.
 
-- **The suite itself:** 779 tests, in 31:14. The same five tests fail as without the hook, and all
-  five already failed at `5afad8a`, before this work (docs/WORDS.md §5).
-- **Evaluations:** 91 suites made 3,086,925 top-level evaluations. 226,772 of them are distinct
-  (program, inputs) pairs and were captured. The rest are:
-  - 2,819,260 repeats of a captured pair;
-  - 40,693 evaluations of programs with grounded functions, which are refused (§3);
-  - 200 evaluations with an unbound free variable.
+- **The suite itself:** in 54:33. Six tests fail, the same six as in the previous capture:
+  - five already failed at `5afad8a`, before this work (docs/WORDS.md §5);
+  - ZipperScaleBench's "`x \ x` is instant" assertion fails because the observation runs inside its
+    timed call.
+- **Evaluations:** 30,946,863 top-level evaluations were observed, the same number as before, and
+  560,725 of them are distinct (program, inputs) pairs:
+  - 226,719 were first met by `eval`;
+  - 334,006 were first met by `evalI` or `execZ` (ProgramExpressivity alone accounts for 324,988).
 
-  None was too large.
+  The rest are repeats, evaluations of programs with grounded functions (refused, §2), or have an
+  unbound free variable.
 
 A test sees the back-end only through the values of its evaluations. Evaluation is deterministic, so
 if every distinct evaluation of a run gives the same value on the back-end as on `eval`, every
 assertion over those values holds on the back-end as well.
 
-**Thirteen targets.** Every captured case ran on the back-end in every target of §5: 2,948,029 C++
-evaluations from 6,067 binaries, in 29:05 on the node. That time includes translating,
-transpiling and compiling. **Every evaluation agrees with `eval`.** `interned1` has 7 fewer cases
-because they have more than 256 symbols and no one-byte code.
+**Thirteen targets.** Every case first met by `eval` ran in every target of §5: 2,947,340 C++
+evaluations from 9,299 binaries, in 35 minutes on the node. That time includes translating,
+compiling and running. **Every evaluation agrees with `eval`.** `interned1` has 7 fewer cases,
+because they have more than 256 symbols and no one-byte code. The replay ran twice, with the same
+outcome both times:
+- on the final runtime;
+- on the one before the evaluation-wide memo and the fixpoint's store union (§3).
 
 | target | dialect | cases | pass |
 | --- | --- | ---: | ---: |
-| symbols | symbols | 226,772 | 226,772 |
-| fibonacci | bits | 226,772 | 226,772 |
-| fibonacci-unrolled | bits | 226,772 | 226,772 |
-| cstring | bytes | 226,772 | 226,772 |
-| cstring-unrolled | bytes | 226,772 | 226,772 |
-| interned4 | bytes | 226,772 | 226,772 |
-| interned1 | bytes | 226,765 | 226,765 |
-| bits->bytes(fibonacci) | bytes | 226,772 | 226,772 |
-| bits->symbols(fibonacci) | symbols | 226,772 | 226,772 |
-| bytes->symbols(bits->bytes(fibonacci)) | symbols | 226,772 | 226,772 |
-| bytes->bits(cstring) | bits | 226,772 | 226,772 |
-| bytes->symbols(cstring) | symbols | 226,772 | 226,772 |
-| bytes->bits(interned4) | bits | 226,772 | 226,772 |
+| symbols | symbols | 226,719 | 226,719 |
+| fibonacci | bits | 226,719 | 226,719 |
+| fibonacci-unrolled | bits | 226,719 | 226,719 |
+| cstring | bytes | 226,719 | 226,719 |
+| cstring-unrolled | bytes | 226,719 | 226,719 |
+| interned4 | bytes | 226,719 | 226,719 |
+| interned1 | bytes | 226,712 | 226,712 |
+| bits->bytes(fibonacci) | bytes | 226,719 | 226,719 |
+| bits->symbols(fibonacci) | symbols | 226,719 | 226,719 |
+| bytes->symbols(bits->bytes(fibonacci)) | symbols | 226,719 | 226,719 |
+| bytes->bits(cstring) | bits | 226,719 | 226,719 |
+| bytes->symbols(cstring) | symbols | 226,719 | 226,719 |
+| bytes->bits(interned4) | bits | 226,719 | 226,719 |
 
-Summed over the 226,765 cases every target ran, the evaluation times show what each code costs at
-run time compared with Zippy_symbols itself.
+That replay is also how the inlining bug in §2 was found. An earlier run of it inlined routines
+through `Lower.inline`, and 2–3 random programs of SpatialSoundnessHunt per target came out wrong.
+Each had a routine parameter named like one of the caller's own free mentions.
+
+**The cases first met by `evalI` or `execZ`** ran in four targets, one per code: symbols,
+`fibonacci`, `cstring` and `interned4`. That is 1,336,024 evaluations, **all equal to the recorded
+values**.
+
+**What each code costs.** These are single runs of the generated code at `-O1`, summed over the
+226,712 cases every target ran:
 
 | target | dialect | C++ evaluation, total | × symbols |
 | --- | --- | ---: | ---: |
-| symbols | symbols | 505 ms | 1.00 |
-| interned1 | bytes | 362 ms | 0.72 |
-| bytes->symbols(cstring) | symbols | 1,272 ms | 2.52 |
-| cstring-unrolled | bytes | 1,611 ms | 3.19 |
-| cstring | bytes | 1,642 ms | 3.25 |
-| interned4 | bytes | 1,891 ms | 3.74 |
-| bits->symbols(fibonacci) | symbols | 2,229 ms | 4.41 |
-| bytes->symbols(bits->bytes(fibonacci)) | symbols | 2,318 ms | 4.59 |
-| bits->bytes(fibonacci) | bytes | 2,355 ms | 4.66 |
-| fibonacci | bits | 2,857 ms | 5.66 |
-| fibonacci-unrolled | bits | 3,038 ms | 6.02 |
-| bytes->bits(cstring) | bits | 9,691 ms | 19.19 |
-| bytes->bits(interned4) | bits | 23,280 ms | 46.09 |
+| symbols | symbols | 546 ms | 1.00 |
+| interned1 | bytes | 305 ms | 0.56 |
+| bytes->symbols(cstring) | symbols | 746 ms | 1.37 |
+| cstring | bytes | 1,136 ms | 2.08 |
+| cstring-unrolled | bytes | 1,212 ms | 2.22 |
+| bits->symbols(fibonacci) | symbols | 1,449 ms | 2.66 |
+| bytes->symbols(bits->bytes(fibonacci)) | symbols | 1,462 ms | 2.68 |
+| bits->bytes(fibonacci) | bytes | 1,529 ms | 2.80 |
+| interned4 | bytes | 1,570 ms | 2.88 |
+| fibonacci | bits | 2,053 ms | 3.76 |
+| fibonacci-unrolled | bits | 2,142 ms | 3.93 |
+| bytes->bits(cstring) | bits | 8,692 ms | 15.93 |
+| bytes->bits(interned4) | bits | 14,508 ms | 26.59 |
 
-Two readings of this table:
+- **The one-byte interned code is faster than symbols.** It translates node for node, and its
+  alphabet never exceeds 256 labels.
+- **The bit targets pay for one loop per bit.** One-to-eight from bytes turns each byte loop into
+  eight nested bit loops, and decodes a 4-byte interned id in 32 steps. Compiled, that costs 16× and
+  27× the symbols time, against 19× and 46× before.
 
-- **The one-byte interned code is faster than symbols.** It translates node for node, and its alphabet
-  never exceeds 256 labels.
-- **The bit targets pay for one binder per bit.** One-to-eight from bytes turns each byte binder into
-  eight nested bit binders, and decodes a 4-byte interned id in 32 steps.
+**Compilation** is the price of compiling, not interpreting:
 
-For scale: the same 226,772 evaluations took 19.6 s in `eval` when the test run recorded them. That is
-a single, partly cold run on the JVM, against 0.51 s for the first C++ run in symbols. §6.2 has
-like-for-like, best-of-N timings.
+| run | binaries | distinct programs | evaluations | C++ generated | compile (CPU) | slowest binary | run (CPU) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| tests (`eval`), thirteen targets | 9,299 | 588,154 | 2,947,340 | 18.3 GB | 59.3 h | 93 s | 337 s |
+| tests (`evalI`/`execZ`), four targets | 1,874 | 463,849 | 1,336,024 | 3.5 GB | 22.9 h | 51 s | 54 s |
 
-**`evalI` and `execZ` too.** A second full run also hooked the top of `evalI` and `execZ`.
+Programs that differ only in their constants share one compiled function, and a batch compiles each
+distinct program once. On 176 cores that is 35 and 15 minutes of wall clock.
 
-- **The suite itself:** 787 tests, now including FstBackendCheck, in 43:24. The five failures above
-  recur, plus ZipperScaleBench's "`x \ x` is instant" assertion, because the observation runs inside
-  its timed call.
-- **Evaluations:** 30,946,863 top-level evaluations observed, 560,725 distinct. Of those, 334,006
-  were first met by `evalI` (333,951) or `execZ` (55) rather than `eval`, across 19 suites;
-  ProgramExpressivity alone accounts for 324,988.
-- **On the back-end:** those 334,006 ran in four targets, symbols, `fibonacci`, `cstring` and
-  `interned4`. That is 1,336,024 evaluations, **all equal to the recorded values**.
-
-**Cross-check.** `--crosscheck` recomputes every native binary operation of a case with OpenFst's
-algorithms (§4) and compares the two with `Equivalent`. It was run over every captured case in four
-targets, one per code and dialect: 907,088 evaluations. All of them agree.
+**Cross-check.** `--crosscheck` recomputes every materialization of a case with OpenFst's algorithms
+(§4) and compares the two with `Equivalent`. It ran over every case first met by `eval` in four
+targets, one per code and dialect: 906,876 evaluations. **All of them agree.** This also ran twice,
+on the final runtime and on the one before it.
 
 | target | dialect | cases | pass |
 | --- | --- | ---: | ---: |
-| symbols | symbols | 226,772 | 226,772 |
-| fibonacci | bits | 226,772 | 226,772 |
-| cstring | bytes | 226,772 | 226,772 |
-| interned4 | bytes | 226,772 | 226,772 |
+| symbols | symbols | 226,719 | 226,719 |
+| fibonacci | bits | 226,719 | 226,719 |
+| cstring | bytes | 226,719 | 226,719 |
+| interned4 | bytes | 226,719 | 226,719 |
 
 ### 6.2 Every benchmark on the back-end
 
@@ -280,168 +360,130 @@ captured, and with no per-program cap, so that every scale of every workload was
 TrieBench, GraphBench, SubgraphHoistBench, SCOptBench, AblationStages, ZipperScaleBench,
 RecursionLoweringBench, ExecutorOverheadBench and CorpusRuntimes.
 
-- **Captured:** 2,669,679 evaluations were observed and 859,316 of them are distinct.
+- **Captured:** 2,669,679 evaluations were observed and 859,316 of them are distinct, the same as before.
 - **One failure:** ZipperScaleBench's "`x \ x` is instant" assertion trips in capture mode, because the
   observation runs inside the timed call. It passes without the hook.
 
-**Correctness.** The 533 workloads of the seven benchmark suites with large inputs (all but
-CorpusRuntimes and ExecutorOverheadBench, whose small programs §6.1 already covers) ran in all
-thirteen targets:
-
-| target | dialect | workloads | pass | C++ total | × symbols |
-| --- | --- | ---: | ---: | ---: | ---: |
-| symbols | symbols | 533 | 533 | 176 ms | 1.00 |
-| fibonacci | bits | 533 | 533 | 756 ms | 4.30 |
-| fibonacci-unrolled | bits | 533 | 533 | 751 ms | 4.28 |
-| cstring | bytes | 533 | 533 | 346 ms | 1.97 |
-| cstring-unrolled | bytes | 533 | 533 | 363 ms | 2.07 |
-| interned4 | bytes | 533 | 533 | 680 ms | 3.87 |
-| interned1 | bytes | 526 | 526 | 167 ms | 0.95 |
-| bits->bytes(fibonacci) | bytes | 533 | 533 | 767 ms | 4.37 |
-| bits->symbols(fibonacci) | symbols | 533 | 533 | 767 ms | 4.37 |
-| bytes->symbols(bits->bytes(fibonacci)) | symbols | 533 | 533 | 759 ms | 4.32 |
-| bytes->bits(cstring) | bits | 533 | 533 | 3,053 ms | 17.39 |
-| bytes->symbols(cstring) | symbols | 533 | 533 | 359 ms | 2.04 |
-| bytes->bits(interned4) | bits | 533 | 533 | 7,967 ms | 45.38 |
-
-That is 6,922 evaluations, **all equal to the recorded values**. The "C++ total" column is single runs,
-summed over the 526 workloads every target ran.
+**Correctness.** The 533 workloads of the seven benchmark suites with large inputs ran in all
+thirteen targets: 6,922 evaluations, **all equal to the recorded values**. `interned1` ran 526,
+since seven workloads have more than 256 symbols.
+CorpusRuntimes and ExecutorOverheadBench are left out here because §6.1 already covers their small
+programs.
 
 **Timings.** Each workload was timed best-of-5:
-
 - **On the JVM:** `eval`, `evalI` and `execZ`, after a warm-up, with inputs resident.
-- **On the back-end:** a fresh store per repetition, inputs built before the clock starts.
+- **On the back-end:** a fresh store per repetition, with inputs built before the clock starts.
+  Generated code is compiled at `-O2`.
 
 The columns:
-
-- **C++ no-memo:** tabling off.
-- **C++ openfst-lib:** every binary operation by OpenFst's own algorithms, best-of-3.
 - **bits / bytes:** the same workload in the Fibonacci, NUL-terminated and interned codes.
+- **untabled:** tabling off.
+- **OpenFst algorithms:** every materialization by OpenFst's own algorithms, best-of-3.
 
-Times are summed per suite, in milliseconds. The last column is the geometric mean, over a suite's
-workloads, of C++ time / `evalI` time: below 1 means C++ is faster.
+Times are summed per suite, in milliseconds. "Before → now" is the previous back-end against this
+one; `eval`, `evalI` and `execZ` are this run's.
 
-| suite | workloads | `eval` | `evalI` | `execZ` | C++ symbols | C++ no-memo | C++ openfst-lib | C++ bits | C++ bytes (cstring) | C++ bytes (interned4) | C++ / `evalI` (geo. mean) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AblationStages | 446 | 37.8 | 4.9 | 4.9 | 1.6 | 1.8 | 134.6 | 11.8 | 4.8 | 7.0 | 1.16 |
-| GraphBench | 11 | 632.6 | 32.1 | 25.8 | 9.3 | 9.9 | 1,190.6 | 38.3 | 16.3 | 25.0 | 0.82 |
-| RecursionLoweringBench | 11 | 168.7 | 2.5 | 5.2 | 2.1 | 2.1 | 337.4 | 8.1 | 3.8 | 5.1 | 0.85 |
-| SCOptBench | 6 | 392.5 | 19.8 | 19.6 | 6.0 | 6.7 | 530.1 | 24.8 | 10.7 | 16.3 | 0.31 |
-| SubgraphHoistBench | 4 | 41.2 | 3.4 | 3.4 | 1.1 | 1.3 | 151.3 | 7.9 | 3.3 | 4.7 | 0.46 |
-| TrieBench | 19 | 5,545.2 | 149.5 | 148.4 | 39.4 | 50.3 | 11,747.3 | 203.3 | 81.5 | 134.2 | 0.60 |
-| ZipperScaleBench | 36 | 1,298.4 | 200.6 | 143.9 | 99.9 | 100.0 | 4,390.3 | 425.4 | 205.1 | 385.5 | 0.54 |
-| **all** | **533** | **8,116.4** | **412.8** | **351.2** | **159.3** | **172.3** | **18,481.6** | **719.7** | **325.6** | **577.8** | |
+| suite | workloads | `eval` | `evalI` | `execZ` | C++ symbols before → now | C++ bits before → now | C++ bytes (cstring) before → now | C++ bytes (interned4) before → now | untabled before → now | OpenFst algorithms before → now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AblationStages | 446 | 40.8 | 4.6 | 4.8 | 1.6 → 1.2 | 11.8 → 8.9 | 4.8 → 3.1 | 7.0 → 4.5 | 1.8 → 1.4 | 134.6 → 120.1 |
+| GraphBench | 11 | 743.7 | 29.9 | 27.6 | 9.3 → 6.7 | 38.3 → 31.4 | 16.3 → 11.3 | 25.0 → 24.5 | 9.9 → 8.0 | 1,190.6 → 513.8 |
+| RecursionLoweringBench | 11 | 184.5 | 3.4 | 5.9 | 2.1 → 4.2 | 8.1 → 10.0 | 3.8 → 4.8 | 5.1 → 9.6 | 2.1 → 4.3 | 337.4 → 219.3 |
+| SCOptBench | 6 | 453.5 | 17.0 | 16.9 | 6.0 → 5.2 | 24.8 → 20.0 | 10.7 → 7.5 | 16.3 → 18.8 | 6.7 → 6.2 | 530.1 → 398.1 |
+| SubgraphHoistBench | 4 | 39.4 | 3.6 | 3.6 | 1.1 → 0.6 | 7.9 → 5.9 | 3.3 → 2.0 | 4.7 → 2.2 | 1.3 → 0.8 | 151.3 → 86.1 |
+| TrieBench | 19 | 6,232.7 | 148.4 | 149.6 | 39.4 → 40.5 | 203.3 → 173.6 | 81.5 → 57.9 | 134.2 → 104.0 | 50.3 → 48.9 | 11,747.3 → 2,079.3 |
+| ZipperScaleBench | 36 | 1,499.5 | 206.7 | 134.8 | 99.9 → 59.2 | 425.4 → 191.7 | 205.1 → 94.7 | 385.5 → 227.8 | 100.0 → 59.0 | 4,390.3 → 2,585.4 |
+| **all** | **533** | **9,194.1** | **413.6** | **343.2** | **159.3 → 117.6** | **719.7 → 441.5** | **325.6 → 181.3** | **577.8 → 391.4** | **172.3 → 128.6** | **18,481.6 → 6,002.0** |
 
 What the table shows:
-
-- **Zippy_symbols on the back-end against the JVM.** In total it is 2.6× faster than `evalI`, 2.2× faster
-  than `execZ` and 51× faster than `eval`. Per workload it beats `evalI` in every suite but
-  AblationStages, whose 446 workloads are mostly tiny: there both take a few microseconds and C++ is
-  16% slower on the geometric mean.
-- **The bit and byte dialects.** Run natively on the same workloads, they cost 2× (NUL-terminated
-  bytes), 3.6× (interned bytes) and 4.5× (Fibonacci bits) the symbols time. They are still faster
-  than `eval` throughout, and NUL-terminated bytes still beat `evalI` in total.
-- **Tabling** is worth 8% overall, and 22% on TrieBench (50.3 → 39.4 ms).
-- **OpenFst's own algorithms** (`--lib`) are 116× slower than the native operations. Each operation
-  copies its operands out of the store, builds the result through epsilon removal, determinisation
-  and minimisation, and interns it back. They are the right second implementation for checking, and
-  the wrong one for running.
+- **Zippy_symbols against the JVM.** In total the back-end is 3.5× faster than `evalI`, 2.9× faster
+  than `execZ` and 78× faster than `eval`. Per workload it beats `evalI` in every suite but
+  RecursionLoweringBench, where the geometric mean of C++ / `evalI` is 1.22. Elsewhere that mean
+  runs from 0.93 on AblationStages, whose 446 workloads take a few microseconds each, to 0.10 on
+  SubgraphHoistBench.
+- **Against the previous back-end:** 1.35× faster in total. It is faster on five suites, level on
+  TrieBench, and 2× slower on RecursionLoweringBench. In the RecursionLoweringBench workload
+  profiled, the fixpoint's step holds a path, so its walk cannot use the evaluation-wide memo. The
+  previous back-end memoised every operation.
+- **The bit and byte codes:** 1.5–1.8× faster than before.
+- **Fusion:** ZipperScaleBench goes from 99.9 to 59.2 ms. That suite holds the workloads where
+  `execZ`'s fused zipper was 90–110× faster than the previous back-end.
+- **Tabling** is worth 9% overall.
+- **OpenFst's own algorithms** (`--lib`) are now 51× slower than the native walk, against 116×
+  before. A fused region's operands are copied out of the store and its result interned back once,
+  not once per operation, but every operator is still an OpenFst algorithm followed by
+  determinization and minimization.
 
 The largest workloads, by the slower of `evalI` and C++ symbols:
 
-| suite | result paths | `eval` ms | `evalI` ms | `execZ` ms | C++ ms | `evalI` / C++ |
+| suite | paths | eval ms | evalI ms | execZ ms | C++ ms | evalI / C++ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ZipperScaleBench | 300 | 33.60 | 41.07 | 0.09 | 9.98 | 4.1× |
-| TrieBench | 31 | 118.00 | 36.06 | 35.84 | 1.89 | 19.1× |
-| TrieBench | 5,888 | 756.99 | 35.92 | 34.68 | 7.14 | 5.0× |
-| ZipperScaleBench | 400 | 74.78 | 32.47 | 0.23 | 20.91 | 1.6× |
-| GraphBench | 3,852 | 421.41 | 18.92 | 12.59 | 4.58 | 4.1× |
-| TrieBench | 321 | 184.68 | 16.92 | 16.91 | 5.59 | 3.0× |
-| TrieBench | 12 | 40.64 | 15.65 | 15.92 | 0.93 | 16.8× |
-| TrieBench | 8,256 | 1,986.53 | 15.39 | 15.69 | 11.14 | 1.4× |
-| ZipperScaleBench | 30,000 | 9.21 | 12.62 | 14.06 | 2.63 | 4.8× |
-| ZipperScaleBench | 30,000 | 8.49 | 10.78 | 11.03 | 5.44 | 2.0× |
-| TrieBench | 151 | 68.53 | 9.86 | 9.56 | 3.18 | 3.1× |
-| SCOptBench | 1,960 | 101.58 | 8.01 | 7.90 | 1.93 | 4.1× |
-| TrieBench | 1,960 | 118.33 | 7.87 | 7.91 | 1.93 | 4.1× |
-| SCOptBench | 3,852 | 277.92 | 7.82 | 7.94 | 3.19 | 2.5× |
-| ZipperScaleBench | 27,000 | 3.85 | 7.75 | 9.07 | 1.14 | 6.8× |
+| ZipperScaleBench | 300 | 33.83 | 43.34 | 0.14 | 0.02 | 2,277.7x |
+| ZipperScaleBench | 400 | 74.31 | 40.26 | 0.25 | 0.23 | 177.2x |
+| TrieBench | 31 | 111.49 | 33.09 | 33.07 | 0.62 | 53.5x |
+| TrieBench | 5,888 | 686.48 | 32.07 | 32.07 | 5.57 | 5.8x |
+| TrieBench | 8,256 | 2,449.36 | 29.22 | 30.27 | 19.29 | 1.5x |
+| TrieBench | 321 | 198.86 | 16.80 | 16.80 | 3.59 | 4.7x |
+| ZipperScaleBench | 30,000 | 8.59 | 13.30 | 13.79 | 2.82 | 4.7x |
+| GraphBench | 3,852 | 489.77 | 12.16 | 11.89 | 3.17 | 3.8x |
+| ZipperScaleBench | 30,000 | 8.67 | 10.25 | 9.43 | 3.10 | 3.3x |
+| ZipperScaleBench | 4,560 | 623.88 | 9.56 | 9.48 | 8.70 | 1.1x |
+| TrieBench | 151 | 73.79 | 9.35 | 9.27 | 1.99 | 4.7x |
+| TrieBench | 12 | 22.94 | 8.52 | 8.49 | 0.08 | 103.7x |
+| ZipperScaleBench | 3,000 | 6.13 | 7.52 | 9.44 | 1.50 | 5.0x |
+| SCOptBench | 3,852 | 336.56 | 7.47 | 7.38 | 3.17 | 2.4x |
+| GraphBench | 1,960 | 108.14 | 7.33 | 7.36 | 1.54 | 4.7x |
 
-Two ZipperScaleBench rows show where fusion wins: a 300- and a 400-path result met from large operands.
-`execZ` never builds the intermediate space there. It is 90–110× faster than the back-end on them,
-and faster still than `evalI` (§7).
+The first two rows are the fusion cases. A 300- and a 400-path result met from large operands now
+take 0.02 and 0.23 ms, against 10.0 and 20.9 ms before, and 0.14 and 0.25 ms for `execZ`.
 
 CorpusRuntimes and ExecutorOverheadBench have many small programs: 748,648 and 110,135 distinct cases.
 Every 50th case was timed the same way:
 
-| suite | sampled workloads | `eval` | `evalI` | `execZ` | C++ symbols | C++ bits | C++ bytes (cstring) | C++ bytes (interned4) | C++ / `evalI` (geo. mean) |
+| suite | workloads | eval | evalI | execZ | C++ symbols | C++ bits | C++ bytes (cstring) | C++ bytes (interned4) | C++/evalI (geo. mean) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| CorpusRuntimes | 14,973 | 228.5 | 45.6 | 53.8 | 29.6 | 201.3 | 113.6 | 129.0 | 0.98 |
-| ExecutorOverheadBench | 2,203 | 27.0 | 4.9 | 5.8 | 4.0 | 27.4 | 15.6 | 17.6 | 1.09 |
-| **all** | **17,176** | **255.5** | **50.5** | **59.6** | **33.6** | **228.7** | **129.2** | **146.6** | |
+| CorpusRuntimes | 14,973 | 214.8 | 36.5 | 43.1 | 15.7 | 97.2 | 55.4 | 60.6 | 0.758 |
+| ExecutorOverheadBench | 2,203 | 34.7 | 7.1 | 9.5 | 2.2 | 13.4 | 7.8 | 8.5 | 0.538 |
+| **all** | 17,176 | 249.5 | 43.6 | 52.6 | 18.0 | 110.6 | 63.1 | 69.1 | |
 
-All 68,704 evaluations pass. The programs average a few microseconds on every executor, and the back-end
-is 1.5× faster than `evalI` in total and level with it per workload.
+All 68,704 of these evaluations pass. The back-end is 2.4× faster than `evalI` in total. Before, it
+was 1.5× faster and level per workload.
 
 Compilation is a one-off cost, separate from the timings above:
 
-| run | binaries | distinct programs | evaluations | C++ generated | compile (CPU s) | slowest binary (s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| benchmark workloads, thirteen targets | 33 | 285 | 6,922 | 126.5 MB | 299 | 72.7 |
-| benchmark timings, four targets | 5 | 141 | 2,132 | 6.3 MB | 24 | 10.0 |
-| sampled small programs, four targets | 23 | 3,933 | 68,704 | 24.4 MB | 122 | 8.3 |
-
-Programs that differ only in their constants share one compiled function. So 533 benchmark workloads
-in four targets are 141 programs, and 17,176 corpus cases in four targets are 3,933.
+| run | binaries | distinct programs | jobs | C++ generated | compile (CPU s) | slowest compile (s) | run (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| benchmark timings, four targets | 6 | 150 | 2,132 | 6.4 MB | 100 | 32.1 | 52 |
+| sampled small programs, four targets | 23 | 3,939 | 68,704 | 28.3 MB | 961 | 50.7 | 3 |
 
 ### 6.3 The cornerstones
 
-[cpp/cornerstones/](../cpp/cornerstones/README.md) holds the C++ of EquivPipelineTest's seven
+[cpp/cornerstones/](../cpp/cornerstones/README.md) holds the compiled C++ of EquivPipelineTest's seven
 cornerstones, generated by `Test/runMain morkl.CornerstoneFst`:
-- **One directory per stone,** with every one of the thirteen targets as three files: the program in
-  the target's dialect (`.zippy`), a standalone translation unit (`.cc`) and its inputs (`.dat`).
+- **One directory per stone,** with each of the thirteen targets as four files: the program in the
+  target's dialect (`.zippy`), the optimized graph it is compiled from (`.graph`), a standalone
+  translation unit (`.cc`) and its inputs (`.dat`).
 - **All 91 build and run on their own,** and each value has the size of `eval`'s.
 
-Each stone was timed at the pipeline's size and on larger inputs. All 285 evaluations (22 workloads in
-thirteen targets) equal `eval`'s value. Cross-checked against OpenFst's algorithms operation by
-operation, 283 agree throughout; the other two (puzzle15's layer 8 at bit level) ran past the 10-minute
-budget. Times are best of 20, in milliseconds:
+Each stone was timed at the pipeline's size and on larger inputs: 22 workloads, 285 evaluations in
+thirteen targets, all equal to `eval`'s value. Cross-checked against OpenFst's algorithms at every
+materialization, none disagrees:
+- 283 agree on the runtime before the evaluation-wide memo, with a 10-minute budget;
+- 276 agree on the final runtime, with a 2-minute budget.
 
-| stone | size | input paths | value paths | `eval` | `evalI` | `execZ` | C++ | C++ untabled | C++ OpenFst algorithms | `evalI` / C++ | `execZ` / C++ |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aunt | pipeline | 33 | 3 | 0.223 | 0.142 | 0.0888 | 0.0051 | 0.0045 | 0.337 | 28.0× | 17.5× |
-| aunt | 200 people | 1,384 | 772 | 55.4 | 0.663 | 0.520 | 0.453 | 0.453 | 121.0 | 1.5× | 1.1× |
-| aunt | 1000 people | 6,984 | 3,857 | 1,685 | 2.552 | 2.569 | 3.129 | 3.166 | 2,964 | 0.82× | 0.82× |
-| datalog-sn | pipeline | 3 | 6 | 0.153 | 0.0828 | 0.0387 | 0.0047 | 0.0036 | 0.572 | 17.5× | 8.2× |
-| datalog-sn | chain 32 | 31 | 496 | 3.935 | 0.570 | 0.566 | 0.534 | 0.460 | 113.6 | 1.1× | 1.1× |
-| datalog-sn | random 64/96 | 95 | 998 | 8.785 | 1.079 | 1.081 | 0.410 | 0.371 | 125.0 | 2.6× | 2.6× |
-| gol | pipeline | 3 | 3 | 0.692 | 0.425 | 0.268 | 0.0376 | 0.0412 | 3.149 | 11.3× | 7.1× |
-| gol | glider | 5 | 5 | 0.769 | 0.180 | 0.171 | 0.0619 | 0.0663 | 4.755 | 2.9× | 2.8× |
-| gol | soup 8x8 | 23 | 23 | 2.535 | 0.602 | 0.581 | 0.273 | 0.278 | 20.1 | 2.2× | 2.1× |
-| gol | soup 16x16 | 88 | 92 | 15.0 | 2.076 | 2.050 | 0.970 | 1.002 | 69.9 | 2.1× | 2.1× |
-| puzzle15 | pipeline | 1 | 2 | 17.6 | 4.482 | 4.466 | 0.463 | 0.855 | 138.8 | 9.7× | 9.7× |
-| puzzle15 | layer 4 | 24 | 64 | 459.1 | 116.1 | 117.3 | 7.313 | 20.0 | 1,917 | 15.9× | 16.0× |
-| puzzle15 | layer 8 | 446 | 1,158 | 8,557 | 2,189 | 2,193 | 134.8 | 376.4 | 20,916 | 16.2× | 16.3× |
-| temperature | pipeline | 16 | 9 | 0.0013 | 0.0006 | 0.0159 | 0.0005 | 0.0005 | 0.0778 | 1.2× | 33.1× |
-| temperature | 256 cells | 256 | 129 | 0.0150 | 0.0001 | 0.0088 | 0.0008 | 0.0008 | 0.300 | 0.17× | 11.3× |
-| temperature | 4096 cells | 4,096 | 2,049 | 0.437 | 0.0002 | 0.0027 | 0.0011 | 0.0011 | 2.378 | 0.15× | 2.5× |
-| temperature | NOAA slice | 2,592 | 1,152 | 0.175 | 0.0012 | 0.0024 | 0.0003 | 0.0003 | 0.927 | 4.4× | 9.1× |
-| nqueens | pipeline | 0 | 32 | 0.947 | 0.257 | 0.231 | 0.0860 | 0.0798 | 7.414 | 3.0× | 2.7× |
-| nqueens | n=6 | 0 | 144 | 21.3 | 1.741 | 1.734 | 0.589 | 0.689 | 41.3 | 3.0× | 2.9× |
-| nqueens | n=8 | 0 | 5,888 | 785.7 | 34.3 | 34.1 | 6.943 | 9.309 | 443.9 | 4.9× | 4.9× |
-| puzzle3-full | pipeline | 0 | 12 | 21.0 | 7.751 | 7.699 | 0.193 | 1.981 | 35.1 | 40.1× | 39.9× |
-| puzzle3-full | 2x3 | 0 | 360 | 4,515 | 1,447 | 1,447 | 5.450 | 302.9 | 1,219 | 265.6× | 265.6× |
+The rest are puzzle15's larger sizes, and n-queens n=8, at bit and byte level, which ran past the
+budget.
 
-Over the 22 workloads C++ totals 162 ms, against 3,809 ms for `evalI`, 3,814 ms for `execZ` and
-16,151 ms for `eval`. Per workload it is 4.1× faster than `evalI` (geometric mean), and 9.6× at the
-pipeline's sizes.
+Over the 22 workloads, in symbols:
+- **Totals:** C++ 113 ms, against 3,387 ms for `evalI`, 3,371 ms for `execZ` and 15,655 ms for `eval`.
+- **Per workload** (geometric mean): 5.5× faster than `evalI`, and 16× faster at the pipeline's own
+  sizes.
+- **Against the previous back-end:** faster on every stone and size, 1.1× to 3.1×. The exceptions
+  are three sub-microsecond temperature cases, at 0.85–1.0×.
+- **Across targets:** 1.4× to 2.0× faster, and 4.7× in bytes→bits(interned4), except
+  bytes→bits(cstring), which is level.
 
-- **The iteration table** does most of the work on puzzle3-full, whose Fixpoint re-expands every board
-  each round.
-- **aunt at 1,000 people** is the one workload where `evalI` is faster.
-
-The README there also has the times in every target and the code sizes. One file, puzzle15's
-bytes→bits(interned4), is 84 MB: binder environments grow with the square of the nesting depth.
+The README there has every table: per stone and size, per target, untabled, with OpenFst's
+algorithms, and the code sizes.
 
 ## 7. Limits
 
@@ -452,10 +494,21 @@ bytes→bits(interned4), is 84 MB: binder environments grow with the square of t
 - **Stores are per evaluation.** Nothing is shared between evaluations, so a test that evaluates
   related programs pays for each in full.
 - **Timings are of evaluation only.** Inputs are built into the store before the clock starts,
-  matching the JVM benchmarks' resident inputs. Compilation is reported separately.
-- **No fusion.** `(A ∪ B) ∩ C` builds `A ∪ B` before meeting it with `C`, as `evalI` does. `execZ`'s
-  fused zipper never builds it, and beats both when the result is much smaller than the operands.
+  matching the JVM benchmarks' resident inputs. Compilation is reported separately, and it is
+  substantial: tens of CPU-hours for a whole test run's programs.
+- **The graph optimizer is budgeted.** `optimize` stops after 3 s per graph, and `lowerCalls`'
+  inlining after 3 s per program (`-Dzippy.fst.optimizeMillis`). A program that reaches the budget,
+  such as the 15-puzzle in bytes→bits(interned4), can come out slightly differently between runs.
+  Every version is correct, since each pass preserves meaning.
+- **Hoisting can evaluate more than `eval` does.** The optimizer hoists loop-invariant work out of
+  loops, so it runs once even when the loop's source is empty. A hoisted subterm that errors, or
+  never terminates, then does so where `eval` would not have reached it.
+- **bytes→bits(cstring) did not get faster.** It is level with the previous back-end in total, and
+  0.64–0.92× of it on the cornerstones gol, n-queens and puzzle3-full.
+- **`Lower.inline` substitutes one parameter at a time.** It is used by `inlineCalls`, `lowerCalls`
+  and `Routine.optimized`, and it is wrong when an argument names a later parameter (§2). This
+  back-end inlines through `Subst` instead. The shared function is unchanged.
 - **Coverage of a test run** is that of the capture: every evaluation by `eval`, `evalI` and `execZ`,
-  except those of programs with grounded functions (40,693 in the full suite). The op-graph
-  executors (`exec`, `execT`) run a compiled graph, not a `Space`, and are not hooked; the suites
-  compare them with `eval` on the same programs.
+  except those of programs with grounded functions. The op-graph executors (`exec`, `execT`) run a
+  compiled graph, not a `Space`, and are not hooked; the suites compare them with `eval` on the same
+  programs.
