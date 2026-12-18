@@ -1,0 +1,35 @@
+# cornerstone datalog-sn, target interned4: the optimized operation graph of each compiled routine
+== #main
+Routine[#main](): space
+0 ExtractSpaceMention[edges](): space
+1 Call[sn_tc]((0,0), (0,0), (0,0)): space
+== sn_tc
+Routine[sn_tc](): space
+0 ExtractSpaceMention[e](): space
+1 ExtractSpaceMention[all](): space
+2 ExtractSpaceMention[delta](): space
+3 Iteration[§b0]((0,2)): space
+  0 ExtractPathRef[§b0](): path
+  1 ExtractSpaceMention[§r0](): space
+  2 Iteration[§b1]((1,1)): space
+    0 ExtractPathRef[§b1](): path
+    1 ExtractSpaceMention[§r1](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[§b2]((2,1)): space
+      0 ExtractPathRef[§b2](): path
+      1 ExtractSpaceMention[§r2](): space
+      2 Concat[]((2,2), (3,0)): path
+      3 Iteration[§b3]((3,1)): space
+        0 ExtractPathRef[§b3](): path
+        1 ExtractSpaceMention[nbs](): space
+        2 Restriction[]((0,0), (4,1)): space
+        3 TailsUnion[]((4,2)): space
+        4 TailsUnion[]((4,3)): space
+        5 TailsUnion[]((4,4)): space
+        6 TailsUnion[]((4,5)): space
+        7 Concat[]((3,2), (4,0)): path
+        8 Wrap[]((4,6), (4,7)): space
+4 Subtraction[]((0,3), (0,1)): space
+5 Union[]((0,1), (0,4)): space
+6 Call[sn_tc#s]((0,0), (0,5), (0,4)): space
+7 Union[]((0,1), (0,6)): space

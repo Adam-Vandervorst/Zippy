@@ -2,6 +2,18 @@ package morkl
 
 import scala.collection.mutable.Stack
 
+/** the frame slots of a call's arguments in the callee: paths to its path parameters and spaces to its
+ *  space parameters, each in order — a routine closed over its body's free names (Plan.closed) has more
+ *  of either, which stay unbound */
+private def argumentSlots(code: RecursiveOpGraph, args: Seq[Any | Null]): Seq[Int] =
+  val paths = code.nodes.count(_.left.exists(_.operation == "ExtractPathRef"))
+  var p = 0
+  var s = paths
+  args.map {
+    case _: ITrie => s += 1; s - 1
+    case _ => p += 1; p - 1
+  }
+
 /** Trie-native executor for the RecursiveOpGraph — the `exec` analog that operates directly on
  *  interned [[ITrie]]s and interned int-paths, with NO intermediate `eval` calls and NO old
  *  `PathValue` allocations (the current `exec` rebuilds `Space.Literal`s and calls `eval` per
@@ -27,12 +39,25 @@ def execT(rog: RecursiveOpGraph, stack: Stack[Array[Any | Null]],
         // "WHAT IS NOT COUNTED" note in SpatialEvents.scala.
         case "space" => effort(EffortEvent.TrieOpEntry); s(c) = (op match
           case "Empty" => ITrie.empty
+          // a self-call marked by Plan's stationary-argument rule (`r#s`) is ∅ when its arguments equal
+          // the routine's own parameters, in its outermost frame
+          case "Call" if constant.endsWith(Plan.Stationary) && {
+              val params = stack(stack.length - 1)
+              val args = inputs.map(a => stack(stack.length - 1 - a._1)(a._2))
+              args.zip(argumentSlots(index(constant.stripSuffix(Plan.Stationary)), args)).forall {
+                case (a: ITrie, k) => params(k) match
+                  case b: ITrie => ITrie.equalT(a, b)
+                  case _ => false
+                case (a, k) => a == params(k)
+              }
+            } => ITrie.empty
           case "Call" =>
             effort(EffortEvent.CallEntry)
             effort(EffortEvent.GraphFrameAllocation)
-            val code = index(constant)
+            val code = index(constant.stripSuffix(Plan.Stationary))
             val cstack = Stack(new Array[Any | Null](code.nodes.length))
-            for (arg, i) <- inputs.zipWithIndex do cstack.top(i) = stack(stack.length - 1 - arg._1)(arg._2)
+            val args = inputs.map(a => stack(stack.length - 1 - a._1)(a._2))
+            for (arg, k) <- args.zip(argumentSlots(code, args)) do cstack.top(k) = arg
             execT(code, cstack, index)
             cstack.top.last.asInstanceOf[ITrie]
           case "ExtractSpaceMention" => pos.sget
@@ -49,6 +74,7 @@ def execT(rog: RecursiveOpGraph, stack: Stack[Array[Any | Null]],
           case "TailsUnion" => ITrie.tailsUnion(inputs(0).sget)
           case "TailsIntersection" => ITrie.tailsIntersection(inputs(0).sget)
           case "Range" => val Array(lo, hi) = constant.split(",", 2).map(_.toInt); ITrie.range(inputs(0).sget, lo, hi)  // native ordered trie-slice
+          case "FoldStep" => inputs(0).sget                // a Fold body's value; its update is read by the Fold
           case "Iteration" => throw IllegalStateException("Iteration should be a recursive subgraph")
           case other => throw IllegalStateException(s"execT: unsupported flat op $other"))
       case Right(sg: RecursiveOpGraph) =>
@@ -92,6 +118,47 @@ def execT(rog: RecursiveOpGraph, stack: Stack[Array[Any | Null]],
               if ITrie.equalT(nxt, cur) then done = true else cur = nxt
             stack.pop()
             s(c) = cur
+          case "DeltaFixpoint" =>
+            // Plan's semi-naive schedule for a step that distributes over unions (Plan.additive): the
+            // first round applies the step to the initial value (an additive step may add to ∅), each
+            // later one to the last round's new paths only; a round that adds nothing ends it
+            effort(EffortEvent.GraphFrameAllocation)
+            val frame = new Array[Any | Null](sg.nodes.length)
+            val last = sg.nodes.length - 1
+            stack.push(frame)
+            var cur = sg.root.inputs(0).sget
+            var delta = cur
+            var more = true
+            while more do
+              effort(EffortEvent.FixpointRound)
+              frame(0) = delta
+              execT(sg, stack, index)
+              delta = ITrie.subtraction(frame(last).asInstanceOf[ITrie], cur)
+              more = !delta.isEmpty
+              cur = ITrie.union(cur, delta)
+            stack.pop()
+            s(c) = cur
+          case "Fold" =>
+            // the groups in canonical order (by the items' own order, not their interned ids), the
+            // accumulator path threaded through: slots (head, accumulator, rest); the body's last node
+            // (`FoldStep`) is its value, and the Singleton it reads second is the next accumulator
+            val src = sg.root.inputs(0).sget
+            var acc = sg.root.inputs(1).pget
+            effort(EffortEvent.GraphFrameAllocation)
+            val frame = new Array[Any | Null](sg.nodes.length)
+            val Left(Node(_, _, _, Vector(_, stepC))) = sg.nodes.last: @unchecked
+            val Left(Node(_, _, _, Vector(updC))) = sg.lookup(stepC): @unchecked
+            stack.push(frame)
+            var out = ITrie.empty
+            src.children.toVector.sortBy((k, _) => Interner.unintern(k)).foreach { case (k, sub) =>
+              effort(EffortEvent.LoopBodyEntry)
+              frame(0) = k :: Nil; frame(1) = acc; frame(2) = sub
+              execT(sg, stack, index)
+              out = ITrie.union(out, frame(sg.nodes.length - 1).asInstanceOf[ITrie])
+              acc = stack(stack.length - 1 - updC._1)(updC._2).asInstanceOf[List[Int]]
+            }
+            stack.pop()
+            s(c) = out
           case other => throw IllegalStateException(s"execT: unsupported subgraph root $other")
     c += 1
   end while

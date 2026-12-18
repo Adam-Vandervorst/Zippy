@@ -1,0 +1,19 @@
+# cornerstone datalog-sn, target cstring-unrolled (bytes dialect)
+# semi-naive transitive closure: a self-recursive routine whose delta argument shrinks to empty
+
+sn_tc(; S"e", S"all", S"delta") = (S"all" \/ sn_tc(; S"e", (S"all" \/ (§iter0.q0.d0("ε"; S"delta", S"e") \ S"all")), (§iter0.q0.d0("ε"; S"delta", S"e") \ S"all")))
+
+§iter0.body(P"n"; S"nbs", S"e") = (P"n" x §tails∪0.q0.d0(; (S"e" <| S"nbs")))
+
+§iter0.q0.d0(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r4", §iter0.body(P"§acc0" x "00"; S"§r4", S"e")) \/ (S"§s1" \| Literal("00")).iter(P"§b0", S"§r5", §iter0.q0.d1(P"§acc0" x P"§b0"; S"§r5", S"e")))
+
+§iter0.q0.d1(P"§acc0"; S"§s1", S"e") = (S"§s1" <| Singleton("00")).iter(P"_", S"§r6", §iter0.body(P"§acc0" x "00"; S"§r6", S"e"))
+
+§tails∪0.q0.d0(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r0", S"§r0") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r1", §tails∪0.q0.d1(; S"§r1")))
+
+§tails∪0.q0.d1(; S"§s0") = (S"§s0" <| Singleton("00")).iter(P"_", S"§r2", S"§r2")
+
+main = sn_tc(; S"edges", S"edges", S"edges")
+
+# S"edges": 3 paths
+# value: 6 paths

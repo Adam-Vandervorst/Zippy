@@ -1,0 +1,38 @@
+# cornerstone aunt, target cstring-unrolled (bytes dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+§iter0.body(P"person"; S"§r14", S"family") = (P"person" x ((§tails∪0.q0.d0(; (S"family"("70.61.72.65.6e.74.00") <| §tails∪0.q0.d0(; (S"family"("63.68.69.6c.64.00") <| S"family"("63.68.69.6c.64.00" x P"person"))))) \ S"family"("63.68.69.6c.64.00" x P"person")) /\ S"family"("66.65.6d.61.6c.65.00")))
+
+§iter0.q0.d0(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r15", §iter0.body(P"§acc0" x "00"; S"§r15", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b0", S"§r16", §iter0.q0.d1(P"§acc0" x P"§b0"; S"§r16", S"family")))
+
+§iter0.q0.d1(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r17", §iter0.body(P"§acc0" x "00"; S"§r17", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b1", S"§r18", §iter0.q0.d2(P"§acc0" x P"§b1"; S"§r18", S"family")))
+
+§iter0.q0.d2(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r19", §iter0.body(P"§acc0" x "00"; S"§r19", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b2", S"§r20", §iter0.q0.d3(P"§acc0" x P"§b2"; S"§r20", S"family")))
+
+§iter0.q0.d3(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r21", §iter0.body(P"§acc0" x "00"; S"§r21", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b3", S"§r22", §iter0.q0.d4(P"§acc0" x P"§b3"; S"§r22", S"family")))
+
+§iter0.q0.d4(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r23", §iter0.body(P"§acc0" x "00"; S"§r23", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b4", S"§r24", §iter0.q0.d5(P"§acc0" x P"§b4"; S"§r24", S"family")))
+
+§iter0.q0.d5(P"§acc0"; S"§s1", S"family") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r25", §iter0.body(P"§acc0" x "00"; S"§r25", S"family")) \/ (S"§s1" \| Literal("00")).iter(P"§b5", S"§r26", §iter0.q0.d6(P"§acc0" x P"§b5"; S"§r26", S"family")))
+
+§iter0.q0.d6(P"§acc0"; S"§s1", S"family") = (S"§s1" <| Singleton("00")).iter(P"_", S"§r27", §iter0.body(P"§acc0" x "00"; S"§r27", S"family"))
+
+§tails∪0.q0.d0(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r0", S"§r0") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r1", §tails∪0.q0.d1(; S"§r1")))
+
+§tails∪0.q0.d1(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r2", S"§r2") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r3", §tails∪0.q0.d2(; S"§r3")))
+
+§tails∪0.q0.d2(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r4", S"§r4") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r5", §tails∪0.q0.d3(; S"§r5")))
+
+§tails∪0.q0.d3(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r6", S"§r6") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r7", §tails∪0.q0.d4(; S"§r7")))
+
+§tails∪0.q0.d4(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r8", S"§r8") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r9", §tails∪0.q0.d5(; S"§r9")))
+
+§tails∪0.q0.d5(; S"§s0") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r10", S"§r10") \/ (S"§s0" \| Literal("00")).iter(P"_", S"§r11", §tails∪0.q0.d6(; S"§r11")))
+
+§tails∪0.q0.d6(; S"§s0") = (S"§s0" <| Singleton("00")).iter(P"_", S"§r12", S"§r12")
+
+main = ("41.75.6e.74.00" x §iter0.q0.d0("ε"; S"people", S"family"))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths

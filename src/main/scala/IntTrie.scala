@@ -776,6 +776,10 @@ def pathItemsI(x: Path)(using pc: PathContext, ic: Map[SpaceMention, ITrie],
 def evalI(s: Space)(using pc: PathContext = PathContextMap(Map.empty),
                     ic: Map[SpaceMention, ITrie] = Map.empty,
                     rc: PartialFunction[RoutinePtr, Routine] = PartialFunction.empty): ITrie =
+  // WordsOracle.scala: off unless `-Dzippy.words.*` is set; then a top-level evalI is observed as eval's is
+  if WordsOracle.enabled then WordsOracle.observedTrie(s, pc, ic, rc, "evalI")(evalI0(s)) else evalI0(s)
+
+private def evalI0(s: Space)(using pc: PathContext, ic: Map[SpaceMention, ITrie], rc: PartialFunction[RoutinePtr, Routine]): ITrie =
   inline def P(x: Path): PathValue = PathValue(Interner.uninternPath(pathItemsI(x)))
   effort(EffortEvent.TrieDispatch)                         // one Space node visited by evalI
   s match

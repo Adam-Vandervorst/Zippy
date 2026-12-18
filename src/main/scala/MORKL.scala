@@ -385,7 +385,9 @@ def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceC
     case Space.GroundedPS(p, f) => f(PathValue(recp(p))).paths
     case Space.GroundedSS(s, f) => f(SpaceValue(recs(s))).paths
     case Space.Range(x, lo, hi) => sliceRange(recs(x), lo, hi)  // ordered trie-slice (canonical path order)
-  SpaceValue(recs(s))
+  // WordsOracle.scala: off unless `-Dzippy.words.oracle` is set; then every top-level evaluation is
+  // also checked through the bit and byte translations, after it has produced its value
+  if WordsOracle.enabled then WordsOracle.observed(s, pc, sc, rc)(SpaceValue(recs(s))) else SpaceValue(recs(s))
 
 /** Lossless textual codec for the `Literal` constant carried by operation-graph nodes.
  *  The previous encoding (newline-joined `PathValue.show`) was ambiguous: an empty space and
@@ -486,7 +488,11 @@ class RecursiveOpGraph(var root: Node[(Int, Int)], val parent: Option[RecursiveO
         case Some(p) => return Some(p)
     None
 
-def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpGraph =
+/** `folds` (off for every caller but the C++ back-end, FstBackend.scala) also lowers `Fold`: a subgraph
+ *  whose slots are the group's head, the accumulator and the group's rest — head first, so a head and
+ *  an accumulator of the same name resolve to the head, as `eval`'s `pc.grown` does — and whose result
+ *  node is `FoldStep(body, Singleton(update))`.  Without it a `Fold` is refused (`MatchError`), as before. */
+def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None, folds: Boolean = false): RecursiveOpGraph =
   val g = RecursiveOpGraph(Node("Routine", r.name.s, "space", Vector()), caller, ArrayBuffer.empty)
   for (pr, i) <- r.refs.zipWithIndex do
     g.store(Node("ExtractPathRef", pr.s, "path", Vector()))
@@ -551,15 +557,24 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
           Vector(symbol),
           Vector(rest),
           templates
-        ), Some(g))
+        ), Some(g), folds)
         rog.root = Node("Iteration", symbol.s, "space", Vector(s))
         g.store(rog)
       case Space.Fixpoint(init, rec, body) =>
         // a Fixpoint subgraph: slot 0 = ExtractSpaceMention(rec) (the accumulator `cur`), the body
         // computes the next iterate; the executor saturates the union (see exec/execT "Fixpoint").
         val s = recs(init)
-        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fix"), Vector.empty, Vector(rec), body), Some(g))
+        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fix"), Vector.empty, Vector(rec), body), Some(g), folds)
         rog.root = Node("Fixpoint", rec.s, "space", Vector(s))
+        g.store(rog)
+      case Space.Fold(src, initial, acc, symbol, rest, templates, update) if folds =>
+        val s = recs(src)
+        val i = recp(initial)
+        val rog = transpile(Routine(RoutinePtr(r.name.s + "_fold"), Vector(symbol, acc), Vector(rest),
+                                    Space.Union(templates, Space.Singleton(update))), Some(g), folds)
+        val Left(step) = rog.nodes.last: @unchecked
+        rog.nodes(rog.nodes.length - 1) = Left(step.copy(operation = "FoldStep"))
+        rog.root = Node("Fold", s"${symbol.s},${acc.s},${rest.s}", "space", Vector(s, i))
         g.store(rog)
       case Space.GroundedPS(p, f) =>
         throw NotImplementedError("grounded functions WIP")
@@ -970,7 +985,7 @@ def optimize_sharing(g: RecursiveOpGraph): RecursiveOpGraph =
  *  slots] ++ [interior nodes, topologically] ++ [result last] with fresh coordinates.  Well-formed
  *  by construction, at any depth.  `hoistSubgraphs=false` pins subgraphs (node-only LICM) — kept for
  *  A/B measurement of the subgraph-hoisting win. */
-def push_out(g: RecursiveOpGraph, hoistSubgraphs: Boolean = true, splitUnions: Boolean = true): RecursiveOpGraph =
+def push_out(g: RecursiveOpGraph, hoistSubgraphs: Boolean = true, splitUnions: Boolean = true, sinkInto: Boolean = false): RecursiveOpGraph =
   import scala.collection.mutable.{HashMap => MMap, ArrayBuffer => MBuf, Set => MSet}
   // ---- node entries (Left ops, and Right subgraphs as a node in their parent scope) ----
   final class Ent(val id: Int, val isSub: Boolean, val op: String, val constant: String,
@@ -1033,6 +1048,29 @@ def push_out(g: RecursiveOpGraph, hoistSubgraphs: Boolean = true, splitUnions: B
             else if deps.isEmpty then rootScope
             else deps.iterator.map(place).maxBy(scopeLevel)   // deepest (innermost original loop) dep
     placement(id) = p; p
+  /** a loop over a source with at most one group: one head, by a filter to paths that all start with
+   *  the same item, a one-path slice, or one path */
+  def atMostOnce(sid: Int): Boolean =
+    val owner = scopeOwner(sid)
+    owner >= 0 && (ents(owner).op == "Iteration" || ents(owner).op == "Fold") && ents(owner).inputIds.nonEmpty && {
+      def oneHead(src: Int): Boolean =
+        val s = ents(src)
+        s.op match
+          case "Restriction" => onePrefix(s.inputIds(1))
+          case "Range" => s.constant.split(",", 2).map(_.trim.toIntOption) match
+            case Array(Some(lo), Some(hi)) => hi - lo == 1
+            case _ => false
+          case "Literal" => LiteralStore.resolve(s.constant).paths.map(_.items.headOption).size <= 1
+          case "Singleton" => true
+          case _ => false
+      def onePrefix(pr: Int): Boolean =
+        val s = ents(pr)
+        s.op match
+          case "Literal" => val ps = LiteralStore.resolve(s.constant).paths; ps.nonEmpty && ps.forall(_.items.nonEmpty) && ps.map(_.items.head).size == 1
+          case "Singleton" => ents(s.inputIds(0)).op == "Constant" && LiteralCodec.decodeConst(ents(s.inputIds(0)).constant).items.nonEmpty
+          case _ => false
+      oneHead(ents(owner).inputIds(0))
+    }
   def recompute(): Unit =
     entsByHome = Array.fill(nScopes)(MBuf.empty[Int]); for e <- ents do entsByHome(e.homeScope).addOne(e.id)
     allRefs = Array.fill(nScopes)(MSet.empty[Int])
@@ -1124,6 +1162,44 @@ def push_out(g: RecursiveOpGraph, hoistSubgraphs: Boolean = true, splitUnions: B
       sid += 1
     false
   if splitUnions && trySplit() then recompute()
+
+  // ---- SINKING, the last step of `optimize`: a node read only inside loops that run at most once goes
+  // into them.  Hoisting places a node as far out as its inputs allow, which is right out of a loop that
+  // may repeat (once instead of once per group) and for sharing (the copies of a subterm meet outside
+  // and merge), but out of a loop that runs at most once it saves nothing and computes the node even when
+  // the loop finds no group: a decoder computed the value of a branch it then did not take, on every
+  // call (docs/PATHMAP.md §7 step 9).  So after hoisting and sharing have reached their fixpoint, each
+  // node moves down toward its readers' common scope, through run-at-most-once loops only: a value one
+  // branch reads goes into that branch; one that several branches read (a shared table) stays above
+  // them; one hoisted out of a loop that repeats stays out of it (computed on first use if the loops
+  // read it only on some paths: `Plan.lazyNodes`, which the emitters follow).  Readers sink before what
+  // they read.
+  if sinkInto then
+    val users = Array.fill(ents.length)(MBuf.empty[Int])
+    for e <- ents; i <- e.inputIds do users(i) += e.id
+    def parentOf(sid: Int): Int = if sid == rootScope then -1 else placement(scopeOwner(sid))
+    def chainOf(sid: Int): List[Int] = Iterator.iterate(sid)(parentOf).takeWhile(_ >= 0).toList   // sid up to the root
+    def lca(a: Int, b: Int): Int = { val as = chainOf(a).toSet; chainOf(b).find(as).getOrElse(rootScope) }
+    // what each node reads before it (iteratively: a translated program's chains are thousands long)
+    val order = MBuf.empty[Int]; val seen = new Array[Boolean](ents.length)
+    for root <- ents.indices if !seen(root) do
+      val stack = scala.collection.mutable.Stack((root, false))
+      while stack.nonEmpty do
+        val (id, done) = stack.pop()
+        if done then order += id
+        else if !seen(id) then
+          seen(id) = true
+          stack.push((id, true))
+          val e = ents(id)
+          (if e.isSub then subgraphDeps(e) else e.inputIds).foreach(i => if !seen(i) then stack.push((i, false)))
+    for id <- order.reverseIterator do
+      val e = ents(id)
+      if !e.pinned && e.inputIds.nonEmpty && users(id).nonEmpty then
+        val p = placement(id)
+        val down = chainOf(users(id).iterator.map(placement).reduce(lca)).takeWhile(_ != p).reverse   // p's child .. the readers' scope
+        if down.nonEmpty && parentOf(down.head) == p then
+          val into = down.takeWhile(atMostOnce)
+          if into.nonEmpty then placement(id) = into.last
 
   // ---- re-derive the scope tree from subgraph placements, then its levels ----
   val newParent = Array.fill(nScopes)(-1)
@@ -1237,8 +1313,17 @@ def all_forever(s: Space, mappings: List[Space => Space] = Nil, budget: Deadline
 def inlineCalls(s: Space, index: PartialFunction[RoutinePtr, Routine], budget: Deadline = Deadline.never): Space =
   all_forever(s, List(Lower.inline(using index)), budget)
 
-/** The routines a Space directly Calls. */
-def callees(s: Space): Set[RoutinePtr] = collect(s)({ case Space.Call(rp, _, _) => rp })._1.map(_._2).toSet
+/** Every call in a Space, with multiplicity: those in other calls' arguments included (`collect` stops
+ *  at the first node it matches, so it cannot find them). */
+def callSites(s: Space): Vector[RoutinePtr] = s match
+  case Space.Call(rp, _, mentions) => rp +: mentions.flatMap(callSites)
+  case _ => SpatialAnalysis.childrenOf(s).flatMap(callSites)
+
+/** The routines a Space Calls. */
+def callees(s: Space): Set[RoutinePtr] = callSites(s).toSet
+
+/** How many nodes a Space has. */
+def termSize(s: Space): Int = 1 + SpatialAnalysis.childrenOf(s).map(termSize).sum
 
 /** Recognize a union-saturating self-recursion and rewrite it to the first-class [[Space.Fixpoint]],
  *  removing the self-call (so the routine becomes acyclic and inlinable).  Pattern:
@@ -1407,17 +1492,29 @@ def lowerMutualByElimination(scc: Vector[RoutinePtr], lowered: Map[RoutinePtr, R
 def lowerMutualSCC(scc: Vector[RoutinePtr], lowered: Map[RoutinePtr, Routine]): Option[Map[RoutinePtr, Routine]] =
   lowerMutualPassthrough(scc, lowered).orElse(lowerMutualByElimination(scc, lowered))
 
+/** Which acyclic routines [[lowerCalls]] inlines.  `All` inlines every one.  `Bounded(n)` inlines a
+ *  routine called from one site, or whose body with every inlined callee expanded stays under `n`
+ *  nodes, so a program grows at most linearly: the translated programs' Iterations are chains of
+ *  decoder routines, each calling the next once per item, and inlining all of them is exponential.
+ *  The others stay routines, called. */
+enum Inlining:
+  case All
+  case Bounded(nodes: Int)
+
 /** SCC-aware inliner/lowerer — the source-level "link" step.  (1) Rewrites every recognized
  *  union-saturating self-recursion to a `Space.Fixpoint` (via [[asFixpoint]]), and every lowerable
  *  mutually-recursive SCC to a single tagged `Space.Fixpoint` (via [[lowerMutualSCC]]); both leave
- *  the call cycle.  (2) Recomputes which routines remain in a cycle.  (3) INLINES every (now-)acyclic
- *  routine — into `main`'s body and into each surviving recursive routine's body — leaving genuinely
- *  un-lowerable recursion as HONEST residual `Call`s.  Returns the lowered top body together with the
- *  residual routines it still calls, so the result is self-contained and directly evaluable. */
+ *  the call cycle.  (2) Recomputes which routines remain in a cycle.  (3) INLINES the (now-)acyclic
+ *  routines `inlining` selects — into `main`'s body and into each remaining routine's body — by one
+ *  simultaneous substitution per call ([[Lower.inline]]), leaving genuinely un-lowerable recursion as
+ *  HONEST residual `Call`s.  A routine whose body has free names of its own is never inlined: `eval`'s
+ *  Call evaluates it with those names unbound, and inlined, the caller's scope would bind them.
+ *  Returns the lowered top body together with the routines it still calls, so the result is
+ *  self-contained and directly evaluable. */
 /** obligation: terminating/REGISTRY.tsv O6a (inline/beta soundness — OPEN) and O6b (inliner
  *  termination — PROPERTY, carried by the acyclicity check below). */
 def lowerCalls(main: Routine, ctx: PartialFunction[RoutinePtr, Routine] = PartialFunction.empty,
-          budget: Deadline = Deadline.never): (Space, Map[RoutinePtr, Routine]) =
+          budget: Deadline = Deadline.never, inlining: Inlining = Inlining.All): (Space, Map[RoutinePtr, Routine]) =
   val seen = scala.collection.mutable.Map.empty[RoutinePtr, Routine]
   def gather(s: Space): Unit =
     for rp <- callees(s) if ctx.isDefinedAt(rp) && !seen.contains(rp) do
@@ -1446,10 +1543,33 @@ def lowerCalls(main: Routine, ctx: PartialFunction[RoutinePtr, Routine] = Partia
     lowerMutualSCC(scc.toVector.sortBy(_.s), lowered).foreach(rw => lowered2 = lowered2 ++ rw)
   val edges2 = edgesOf(lowered2)
   val recursive2 = lowered2.keySet.filter(isCyclic(edges2, _))
-  val acyclic = lowered2.filter((rp, _) => !recursive2(rp))
-  def inl(b: Space): Space = inlineCalls(b, acyclic, budget)
-  val topBody = inl(lowered2(main.name).body)
-  val residual = recursive2.iterator.map(rp => rp -> lowered2(rp).copy(body = inl(lowered2(rp).body))).toMap
+  def closedOver(r: Routine): Boolean =
+    val (fr, fm) = WSpaces.free(Symbols.fromSpace(r.body))
+    fr.subsetOf(r.refs.toSet) && fm.subsetOf(r.mentions.toSet)
+  val sites = scala.collection.mutable.Map.empty[RoutinePtr, Int].withDefaultValue(0)
+  for r <- lowered2.values; c <- callSites(r.body) do sites(c) += 1
+  val expanded = scala.collection.mutable.Map.empty[RoutinePtr, Int]
+  def inlinable(k: RoutinePtr): Boolean =
+    k != main.name && !recursive2(k) && closedOver(lowered2(k)) && (inlining match
+      case Inlining.All => true
+      case Inlining.Bounded(n) => sites(k) == 1 || size(k) <= n)
+  def size(k: RoutinePtr): Int = expanded.get(k) match
+    case Some(n) => n
+    case None =>
+      val calls = callSites(lowered2(k).body).filter(lowered2.contains)
+      val n = termSize(lowered2(k).body) + calls.filter(inlinable).map(size).sum
+      expanded(k) = n
+      n
+  val inl = lowered2.filter((rp, _) => inlinable(rp))
+  def inlined(b: Space): Space = inlineCalls(b, inl, budget)
+  val topBody = inlined(lowered2(main.name).body)
+  // what the top body and the routines it keeps still call: the routines that are not inlined
+  val kept = scala.collection.mutable.LinkedHashMap.empty[RoutinePtr, Routine]
+  def keep(b: Space): Unit =
+    for rp <- callees(b) if lowered2.contains(rp) && !kept.contains(rp) && rp != main.name do
+      val r = lowered2(rp).copy(body = inlined(lowered2(rp).body)); kept(rp) = r; keep(r.body)
+  keep(topBody)
+  val residual = kept.toMap
   (topBody, residual)
 
 /** Every node-input coordinate (l, x) must reference an in-range slot of an ancestor-or-self
@@ -1482,7 +1602,9 @@ def structuralHash(g: RecursiveOpGraph): Long =
     g.nodes.foreach { case Left(n) => mix(2); node(n); case Right(sg) => mix(3); go(sg) }
   go(g); h
 
-/** push_out (LICM) + optimize_sharing (CSE) to a fixed point.  Both passes are well-formed by
+/** push_out (LICM) + optimize_sharing (CSE) to a fixed point, then one push_out that SINKS what only
+ *  loops that run at most once read into them (`sinkInto`: hoisting there saves nothing; what stays
+ *  hoisted and read only on some paths is computed on first use, `Plan.lazyNodes`).  Both passes are well-formed by
  *  construction (push_out is coordinate-free until linearization; optimize_sharing value-numbers).
  *  No exceptions are swallowed and no output is silently reverted — a malformed graph is a bug to
  *  fix, not to hide.  `budget` bounds the fixpoint (returning the best graph so far, sound since
@@ -1499,7 +1621,8 @@ def optimize(g: RecursiveOpGraph, budget: Deadline = Deadline.never, prof: Profi
       val g2 = prof.timed("optimize_sharing")(optimize_sharing(g1)); prof.count("optimize_sharing", (n1 - nodeCount(g2)).toLong)  // duplicates removed
       val hg2 = structuralHash(g2)
       if hg == hg2 then g else loop(g2, hg2)   // structural fixpoint (hash carried across iterations — one traversal per round, not two)
-  loop(g, structuralHash(g))
+  // hoist and share to a fixpoint, then sink what only run-at-most-once loops read into them (push_out)
+  push_out(loop(g, structuralHash(g)), hoistSubgraphs, splitUnions = false, sinkInto = true)
 
 /** True when the optimized graph has been "optimized away" to a constant — its result needs no
  *  inputs (no Extract reachable), i.e. compilation fully evaluated the program to a Literal/Empty.
@@ -2215,9 +2338,22 @@ object Lower:
     } => Space.Wrap(Space.Iteration(src, symbol, rest, s), p)
   })
 
+  /** THE IDENTITY ITERATION: `A.iter(h, t, h · t)` rebuilds every headed path of `A`, so it is
+   *  `A \ {ε}` — not `A`: a loop drops the headless `ε` path, which `A` may hold.  The rule returned
+   *  `A` until 2026-11-16; it fired nowhere (the coverage census has it proved-unexercised), so nothing
+   *  measured the difference.  With an invariant prefix `p` (reading neither binder),
+   *  `A.iter(h, t, p · h · t)` is `Wrap(A \ {ε}, p)` (certificate: laws/law_iter_ident.smt2). */
   val Iter_Ident = subs(_: Space)(PartialFunction.empty, {
     case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Deref(pr))) if symbol == pr && sm == rest
-    => src
+    => Space.Subtraction(src, Space.Singleton(Path.ZERO))
+    case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Concat(prefix, Path.Deref(pr)))) if symbol == pr && sm == rest && {
+      val (soc, poc) = collect(Space.Singleton(prefix))({ case Space.Mention(`rest`) => () }, { case Path.Deref(`symbol`) => () })
+      soc.isEmpty && poc.isEmpty
+    } => Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
+    case Space.Iteration(src, symbol, rest, Space.Composition(Space.Singleton(Path.Concat(prefix, Path.Deref(pr))), Space.Mention(sm))) if symbol == pr && sm == rest && {
+      val (soc, poc) = collect(Space.Singleton(prefix))({ case Space.Mention(`rest`) => () }, { case Path.Deref(`symbol`) => () })
+      soc.isEmpty && poc.isEmpty
+    } => Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
   })
 
   /** THE BODY IS EXACTLY THE REST-MENTION: the iteration unions the tail-sets over all heads, which is
@@ -2683,6 +2819,96 @@ object Lower:
       else Space.Empty
   })
 
+  // ---- the consumer moved into its producer ---------------------------------------------------------
+  //
+  // `TailsUnion` and `Unwrap(_, q)` preserve unions, the empty union included, so they move through a
+  // union's operands and into a loop's body (a loop is the union of its bodies):
+  //   TailsUnion(A ∪ B) = TailsUnion(A) ∪ TailsUnion(B)      TailsUnion(A.iter(h, t, B)) = A.iter(h, t, TailsUnion(B))
+  //   Unwrap(A ∪ B, q)  = Unwrap(A, q) ∪ Unwrap(B, q)        Unwrap(A.iter(h, t, B), q)  = A.iter(h, t, Unwrap(B, q))
+  // (the last when `q` reads neither binder).  There they cancel the prefix a producer put in front:
+  //   Unwrap(Wrap(A, p · r), p) = Wrap(A, r)    Unwrap(Wrap(A, p), p · r) = Unwrap(A, r)
+  //   TailsUnion(Wrap(A, x · r)) = Wrap(A, r)   for a path `x` of exactly one item
+  // — so a producer's evidence that its consumer drops is not built.  The one-item condition is the
+  // whole point of the last one: an iteration's head is one item of the program's own alphabet (a
+  // symbol, a byte, a bit), and `TailsUnion` drops one such item, not a prefix.  The move is GUIDED:
+  // it is made only where it reaches a wrap it cancels, since moving a consumer into every loop body
+  // and union operand for nothing multiplies the consumer (certificates: laws/law_tailsu_push.smt2,
+  // laws/law_consume_iter.smt2, laws/law_consume_wrap.smt2; docs/PATHMAP.md §2).
+
+  /** the path refs that name only iterations' and folds' heads in `s`, never anything else and never
+   *  free — a read of one is a read of a one-item head wherever it is */
+  def headRefs(s: Space): Set[String] =
+    val heads = scala.collection.mutable.Set.empty[String]; val other = scala.collection.mutable.Set.empty[String]
+    subs(s)(spost = {
+      case it @ Space.Iteration(_, h, _, _) => heads += h.s; it
+      case f @ Space.Fold(_, _, acc, h, _, _, _) => heads += h.s; other += acc.s; f
+    })
+    heads.toSet -- other -- Matching.freeRefs(s).map(_.s)
+
+  /** `p` without its first item, when `p` provably starts with one: a constant's, or a whole one-item ref */
+  def dropItem(p: Path, one: PathRef => Boolean): Option[Path] = p match
+    case Path.Constant(PathValue(_ :: t)) => Some(Path.Constant(PathValue(t)))
+    case Path.Deref(r) if one(r) => Some(Path.ZERO)
+    case Path.Concat(Path.Constant(PathValue(Nil)), r) => dropItem(r, one)
+    case Path.Concat(l, r) => dropItem(l, one).map(l2 => if l2 == Path.ZERO then r else Path.Concat(l2, r))
+    case _ => None
+
+  private def atoms(p: Path): Vector[Path] = p match
+    case Path.Concat(l, r) => atoms(l) ++ atoms(r)
+    case Path.Constant(PathValue(items)) => items.toVector.map(i => Path.Constant(PathValue(List(i))))
+    case other => Vector(other)
+  private def ofAtoms(as: Seq[Path]): Path =
+    as.foldRight(Path.ZERO: Path) {
+      case (Path.Constant(PathValue(a)), Path.Constant(PathValue(b))) => Path.Constant(PathValue(a ++ b))
+      case (a, Path.Constant(PathValue(Nil))) => a
+      case (Path.Constant(PathValue(a)), Path.Concat(Path.Constant(PathValue(b)), r)) => Path.Concat(Path.Constant(PathValue(a ++ b)), r)
+      case (a, b) => Path.Concat(a, b)
+    }
+
+  /** `p` without the prefix `q`, when `q`'s items and refs are a prefix of `p`'s */
+  def stripPrefix(p: Path, q: Path): Option[Path] =
+    val (pa, qa) = (atoms(p), atoms(q))
+    if pa.startsWith(qa) then Some(ofAtoms(pa.drop(qa.length))) else None
+
+  /** `TailsUnion(x)` moved through `x`'s unions and loop bodies to the wraps whose one-item prefix it
+   *  drops; None when it reaches none.  `norm` simplifies a node this builds (the generic pass's rules;
+   *  a fixpoint of laws needs none). */
+  def consumeTails(x: Space, one: PathRef => Boolean, norm: Space => Space = identity): Option[Space] = x match
+    case Space.Wrap(a, p) => dropItem(p, one).map(r => if r == Path.ZERO then a else norm(Space.Wrap(a, r)))
+    case Space.Union(a, b) =>
+      val (ta, tb) = (consumeTails(a, one, norm), consumeTails(b, one, norm))
+      if ta.isEmpty && tb.isEmpty then None
+      else Some(norm(Space.Union(ta.getOrElse(norm(Space.TailsUnion(a))), tb.getOrElse(norm(Space.TailsUnion(b))))))
+    // the loop's head is one item by `one` itself (headRefs), unless its name also means something else
+    case Space.Iteration(src, h, t, body) => consumeTails(body, one, norm).map(b => norm(Space.Iteration(src, h, t, b)))
+    case _ => None
+
+  /** `Unwrap(x, q)` moved likewise to the wraps whose prefix it cancels: past an equal or longer
+   *  prefix; into a loop's body only when `q` reads neither of the loop's binders */
+  def consumeUnwrap(x: Space, q: Path, norm: Space => Space = identity): Option[Space] = x match
+    case Space.Wrap(a, p) =>
+      stripPrefix(p, q).map(r => if r == Path.ZERO then a else norm(Space.Wrap(a, r)))
+        .orElse(stripPrefix(q, p).map(r => norm(Space.Unwrap(a, r))))
+    case Space.Union(a, b) =>
+      val (ua, ub) = (consumeUnwrap(a, q, norm), consumeUnwrap(b, q, norm))
+      if ua.isEmpty && ub.isEmpty then None
+      else Some(norm(Space.Union(ua.getOrElse(norm(Space.Unwrap(a, q))), ub.getOrElse(norm(Space.Unwrap(b, q))))))
+    case Space.Iteration(src, h, t, body)
+        if !Matching.freeRefs(Space.Singleton(q)).exists(_.s == h.s) && !Matching.freeMentions(Space.Singleton(q)).exists(_.s == t.s) =>
+      consumeUnwrap(body, q, norm).map(b => norm(Space.Iteration(src, h, t, b)))
+    case _ => None
+
+  /** a pass of the consumer laws over a whole term (its head refs decide what is one item) */
+  private def consuming(tails: Boolean)(s: Space): Space =
+    val heads = headRefs(s)
+    val one = (r: PathRef) => r.lengthHint == 1 || heads(r.s)
+    subs(s)(spost = {
+      case u @ Space.TailsUnion(x) if tails => consumeTails(x, one).getOrElse(u)
+      case u @ Space.Unwrap(x, q) if !tails => consumeUnwrap(x, q).getOrElse(u)
+    })
+  val TailsUnion_Consume: Space => Space = consuming(tails = true)
+  val Unwrap_Consume: Space => Space = consuming(tails = false)
+
   /** INLINE ONE CALL: splice the routine's body with its arguments substituted for its parameters.
    *
    *  IT USED TO CAPTURE.  The substitution was `subs(r.body)(spost = { case Mention(mentionmap(x))
@@ -2695,16 +2921,14 @@ object Lower:
    *  `m` was also the `rest` binder of an `Iteration` inside it disagreed with `eval`'s Call rule
    *  (which binds the parameter in a FRESH context, so the inner binder correctly shadows it).
    *
-   *  It now delegates to [[AgnosticPipeline.substMention]] / [[AgnosticPipeline.substPathRef]],
-   *  which are the ONE implementation of the binder rules in the tree.  One parameter at a time is
-   *  correct here because a routine's parameter names are distinct, so no substitution can capture
-   *  a name a later substitution still has to find. */
+   *  IT ALSO SUBSTITUTED ONE PARAMETER AT A TIME, which is wrong whenever an ARGUMENT names a later
+   *  parameter: for `g(s0, s1) = s0`, the call `g(S"s1", X)` became `S"s1"` after the first step and
+   *  `X` after the second.  The parameters are now bound in ONE simultaneous, capture-avoiding
+   *  substitution ([[Subst]]), as `eval`'s Call binds them (`Map.from`: a later duplicate wins).  The
+   *  fuzzer's `SpatialSoundnessHunt` produced such calls. */
   val inline = (ctx: PartialFunction[RoutinePtr, Routine]) ?=> subs(_: Space)(spost = {
-    case Space.Call(ctx(r), refs, mentions) =>
-      var b = r.body
-      for (pr, arg) <- r.refs zip refs do b = AgnosticPipeline.substPathRef(b, pr, arg)
-      for (m, arg) <- r.mentions zip mentions do b = AgnosticPipeline.substMention(b, m, arg)
-      b
+    case Space.Call(ctx(r), refs, mentions) if r.refs.length == refs.length && r.mentions.length == mentions.length =>
+      Subst(r.body, mentions = Map.from(r.mentions zip mentions), paths = Map.from(r.refs zip refs))
   })
 
   /** THE RULE LIST `Routine.optimized` RUNS TO A FIXED POINT, in one place so that `optimized` and
@@ -2727,7 +2951,7 @@ object Lower:
     Lower.CompWrapAssoc, Lower.CompAssocRight, Lower.CompLitWraps, Lower.Unwrap_Merge,
     Lower.SingletonConstPrefix_Wrap, Lower.RaffinationPush, Lower.RaffRestrictAlgebra,
     Lower.RestrictRaffWrapBoth, Lower.IterSetOpMerge, Lower.Wrap_Iter, Lower.Iter_Ident,
-    Lower.Iter_Tails,
+    Lower.Iter_Tails, Lower.TailsUnion_Consume, Lower.Unwrap_Consume,
     Lower.Concat_Path, Lower.IterateLiteral_Union, Lower.UnwrapConcat_Unwraps,
     Lower.SingletonComposition_Wrap, Lower.SingletonSpaceOp_PathOp, Lower.SingletonRestriction_Unwrap)
 end Lower

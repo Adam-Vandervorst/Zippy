@@ -1,0 +1,19 @@
+# cornerstone datalog-sn, target bits->symbols(fibonacci) (symbols dialect)
+# semi-naive transitive closure: a self-recursive routine whose delta argument shrinks to empty
+
+sn_tc(; S"e", S"all", S"delta") = (S"all" \/ sn_tc(; S"e", (S"all" \/ (§iter0.q0(""; S"delta", S"e") \ S"all")), (§iter0.q0(""; S"delta", S"e") \ S"all")))
+
+§iter0.body(P"n"; S"nbs", S"e") = (P"n" x §tails∪0.q0(; (S"e" <| S"nbs")))
+
+§iter0.q0(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r4", §iter0.q0(P"§acc0" x "0"; S"§r4", S"e")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r5", §iter0.q1(P"§acc0" x "1"; S"§r5", S"e")))
+
+§iter0.q1(P"§acc0"; S"§s1", S"e") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r6", §iter0.q0(P"§acc0" x "0"; S"§r6", S"e")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r7", §iter0.body(P"§acc0" x "1"; S"§r7", S"e")))
+
+§tails∪0.q0(; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r0", §tails∪0.q0(; S"§r0")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r1", §tails∪0.q1(; S"§r1")))
+
+§tails∪0.q1(; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r2", §tails∪0.q0(; S"§r2")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r3", S"§r3"))
+
+main = sn_tc(; S"edges", S"edges", S"edges")
+
+# S"edges": 3 paths
+# value: 6 paths

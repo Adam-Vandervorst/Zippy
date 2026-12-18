@@ -1,0 +1,81 @@
+# cornerstone scc, target cstring-unrolled (bytes dialect)
+# strongly connected components by forward-backward reachability: split the nodes around a pivot and recurse on the three rest sets
+
+reachable(; S"edges", S"nodemask", S"reach") = (S"reach" \/ reachable(; S"edges", S"nodemask", ((S"reach" \/ §tails∪0.q0.d0(; (S"edges" <| (S"reach" /\ S"nodemask")))) /\ S"nodemask")))
+
+scc(; S"fwd", S"bwd", S"nodes") = §iter0.q0.d0("ε"; Range(S"nodes", 1, 2), S"bwd", S"fwd", S"nodes")
+
+§iter0.body(P"v"; S"§r0", S"bwd", S"fwd", S"nodes") = ((((P"v" x ((reachable(; S"fwd", S"nodes", Singleton(P"v")) /\ reachable(; S"bwd", S"nodes", Singleton(P"v"))) \ Singleton(P"v"))) \/ scc(; S"fwd", S"bwd", (reachable(; S"fwd", S"nodes", Singleton(P"v")) \ reachable(; S"bwd", S"nodes", Singleton(P"v"))))) \/ scc(; S"fwd", S"bwd", (reachable(; S"bwd", S"nodes", Singleton(P"v")) \ reachable(; S"fwd", S"nodes", Singleton(P"v"))))) \/ scc(; S"fwd", S"bwd", ((S"nodes" \ reachable(; S"fwd", S"nodes", Singleton(P"v"))) \ reachable(; S"bwd", S"nodes", Singleton(P"v")))))
+
+§iter0.q0.d0(P"§acc0"; S"§s0", S"bwd", S"fwd", S"nodes") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r1", §iter0.body(P"§acc0" x "00"; S"§r1", S"bwd", S"fwd", S"nodes")) \/ (S"§s0" \| Literal("00")).iter(P"§b0", S"§r2", §iter0.q0.d1(P"§acc0" x P"§b0"; S"§r2", S"bwd", S"fwd", S"nodes")))
+
+§iter0.q0.d1(P"§acc0"; S"§s0", S"bwd", S"fwd", S"nodes") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r3", §iter0.body(P"§acc0" x "00"; S"§r3", S"bwd", S"fwd", S"nodes")) \/ (S"§s0" \| Literal("00")).iter(P"§b1", S"§r4", §iter0.q0.d2(P"§acc0" x P"§b1"; S"§r4", S"bwd", S"fwd", S"nodes")))
+
+§iter0.q0.d2(P"§acc0"; S"§s0", S"bwd", S"fwd", S"nodes") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r5", §iter0.body(P"§acc0" x "00"; S"§r5", S"bwd", S"fwd", S"nodes")) \/ (S"§s0" \| Literal("00")).iter(P"§b2", S"§r6", §iter0.q0.d3(P"§acc0" x P"§b2"; S"§r6", S"bwd", S"fwd", S"nodes")))
+
+§iter0.q0.d3(P"§acc0"; S"§s0", S"bwd", S"fwd", S"nodes") = ((S"§s0" <| Singleton("00")).iter(P"_", S"§r7", §iter0.body(P"§acc0" x "00"; S"§r7", S"bwd", S"fwd", S"nodes")) \/ (S"§s0" \| Literal("00")).iter(P"§b3", S"§r8", §iter0.q0.d4(P"§acc0" x P"§b3"; S"§r8", S"bwd", S"fwd", S"nodes")))
+
+§iter0.q0.d4(P"§acc0"; S"§s0", S"bwd", S"fwd", S"nodes") = (S"§s0" <| Singleton("00")).iter(P"_", S"§r9", §iter0.body(P"§acc0" x "00"; S"§r9", S"bwd", S"fwd", S"nodes"))
+
+§iter1.body(P"y", P"x"; S"§r21") = Singleton(P"y" x P"x")
+
+§iter1.q0.d0(P"§acc1", P"x"; S"§s2") = ((S"§s2" <| Singleton("00")).iter(P"_", S"§r22", §iter1.body(P"§acc1" x "00", P"x"; S"§r22")) \/ (S"§s2" \| Literal("00")).iter(P"§b5", S"§r23", §iter1.q0.d1(P"§acc1" x P"§b5", P"x"; S"§r23")))
+
+§iter1.q0.d1(P"§acc1", P"x"; S"§s2") = ((S"§s2" <| Singleton("00")).iter(P"_", S"§r24", §iter1.body(P"§acc1" x "00", P"x"; S"§r24")) \/ (S"§s2" \| Literal("00")).iter(P"§b6", S"§r25", §iter1.q0.d2(P"§acc1" x P"§b6", P"x"; S"§r25")))
+
+§iter1.q0.d2(P"§acc1", P"x"; S"§s2") = ((S"§s2" <| Singleton("00")).iter(P"_", S"§r26", §iter1.body(P"§acc1" x "00", P"x"; S"§r26")) \/ (S"§s2" \| Literal("00")).iter(P"§b7", S"§r27", §iter1.q0.d3(P"§acc1" x P"§b7", P"x"; S"§r27")))
+
+§iter1.q0.d3(P"§acc1", P"x"; S"§s2") = ((S"§s2" <| Singleton("00")).iter(P"_", S"§r28", §iter1.body(P"§acc1" x "00", P"x"; S"§r28")) \/ (S"§s2" \| Literal("00")).iter(P"§b8", S"§r29", §iter1.q0.d4(P"§acc1" x P"§b8", P"x"; S"§r29")))
+
+§iter1.q0.d4(P"§acc1", P"x"; S"§s2") = (S"§s2" <| Singleton("00")).iter(P"_", S"§r30", §iter1.body(P"§acc1" x "00", P"x"; S"§r30"))
+
+§iter2.body(P"x"; S"r") = §iter1.q0.d0("ε", P"x"; S"r")
+
+§iter2.q0.d0(P"§acc2"; S"§s3") = ((S"§s3" <| Singleton("00")).iter(P"_", S"§r32", §iter2.body(P"§acc2" x "00"; S"§r32")) \/ (S"§s3" \| Literal("00")).iter(P"§b10", S"§r33", §iter2.q0.d1(P"§acc2" x P"§b10"; S"§r33")))
+
+§iter2.q0.d1(P"§acc2"; S"§s3") = ((S"§s3" <| Singleton("00")).iter(P"_", S"§r34", §iter2.body(P"§acc2" x "00"; S"§r34")) \/ (S"§s3" \| Literal("00")).iter(P"§b11", S"§r35", §iter2.q0.d2(P"§acc2" x P"§b11"; S"§r35")))
+
+§iter2.q0.d2(P"§acc2"; S"§s3") = ((S"§s3" <| Singleton("00")).iter(P"_", S"§r36", §iter2.body(P"§acc2" x "00"; S"§r36")) \/ (S"§s3" \| Literal("00")).iter(P"§b12", S"§r37", §iter2.q0.d3(P"§acc2" x P"§b12"; S"§r37")))
+
+§iter2.q0.d3(P"§acc2"; S"§s3") = ((S"§s3" <| Singleton("00")).iter(P"_", S"§r38", §iter2.body(P"§acc2" x "00"; S"§r38")) \/ (S"§s3" \| Literal("00")).iter(P"§b13", S"§r39", §iter2.q0.d4(P"§acc2" x P"§b13"; S"§r39")))
+
+§iter2.q0.d4(P"§acc2"; S"§s3") = (S"§s3" <| Singleton("00")).iter(P"_", S"§r40", §iter2.body(P"§acc2" x "00"; S"§r40"))
+
+§iter3.body(P"fwd"; S"_1") = Singleton(P"fwd")
+
+§iter3.q0.d0(P"§acc3"; S"§s4") = ((S"§s4" <| Singleton("00")).iter(P"_", S"§r42", §iter3.body(P"§acc3" x "00"; S"§r42")) \/ (S"§s4" \| Literal("00")).iter(P"§b15", S"§r43", §iter3.q0.d1(P"§acc3" x P"§b15"; S"§r43")))
+
+§iter3.q0.d1(P"§acc3"; S"§s4") = ((S"§s4" <| Singleton("00")).iter(P"_", S"§r44", §iter3.body(P"§acc3" x "00"; S"§r44")) \/ (S"§s4" \| Literal("00")).iter(P"§b16", S"§r45", §iter3.q0.d2(P"§acc3" x P"§b16"; S"§r45")))
+
+§iter3.q0.d2(P"§acc3"; S"§s4") = ((S"§s4" <| Singleton("00")).iter(P"_", S"§r46", §iter3.body(P"§acc3" x "00"; S"§r46")) \/ (S"§s4" \| Literal("00")).iter(P"§b17", S"§r47", §iter3.q0.d3(P"§acc3" x P"§b17"; S"§r47")))
+
+§iter3.q0.d3(P"§acc3"; S"§s4") = ((S"§s4" <| Singleton("00")).iter(P"_", S"§r48", §iter3.body(P"§acc3" x "00"; S"§r48")) \/ (S"§s4" \| Literal("00")).iter(P"§b18", S"§r49", §iter3.q0.d4(P"§acc3" x P"§b18"; S"§r49")))
+
+§iter3.q0.d4(P"§acc3"; S"§s4") = (S"§s4" <| Singleton("00")).iter(P"_", S"§r50", §iter3.body(P"§acc3" x "00"; S"§r50"))
+
+§iter4.body(P"bwd"; S"_2") = Singleton(P"bwd")
+
+§iter4.q0.d0(P"§acc4"; S"§s5") = ((S"§s5" <| Singleton("00")).iter(P"_", S"§r52", §iter4.body(P"§acc4" x "00"; S"§r52")) \/ (S"§s5" \| Literal("00")).iter(P"§b20", S"§r53", §iter4.q0.d1(P"§acc4" x P"§b20"; S"§r53")))
+
+§iter4.q0.d1(P"§acc4"; S"§s5") = ((S"§s5" <| Singleton("00")).iter(P"_", S"§r54", §iter4.body(P"§acc4" x "00"; S"§r54")) \/ (S"§s5" \| Literal("00")).iter(P"§b21", S"§r55", §iter4.q0.d2(P"§acc4" x P"§b21"; S"§r55")))
+
+§iter4.q0.d2(P"§acc4"; S"§s5") = ((S"§s5" <| Singleton("00")).iter(P"_", S"§r56", §iter4.body(P"§acc4" x "00"; S"§r56")) \/ (S"§s5" \| Literal("00")).iter(P"§b22", S"§r57", §iter4.q0.d3(P"§acc4" x P"§b22"; S"§r57")))
+
+§iter4.q0.d3(P"§acc4"; S"§s5") = ((S"§s5" <| Singleton("00")).iter(P"_", S"§r58", §iter4.body(P"§acc4" x "00"; S"§r58")) \/ (S"§s5" \| Literal("00")).iter(P"§b23", S"§r59", §iter4.q0.d4(P"§acc4" x P"§b23"; S"§r59")))
+
+§iter4.q0.d4(P"§acc4"; S"§s5") = (S"§s5" <| Singleton("00")).iter(P"_", S"§r60", §iter4.body(P"§acc4" x "00"; S"§r60"))
+
+§tails∪0.q0.d0(; S"§s1") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r11", S"§r11") \/ (S"§s1" \| Literal("00")).iter(P"_", S"§r12", §tails∪0.q0.d1(; S"§r12")))
+
+§tails∪0.q0.d1(; S"§s1") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r13", S"§r13") \/ (S"§s1" \| Literal("00")).iter(P"_", S"§r14", §tails∪0.q0.d2(; S"§r14")))
+
+§tails∪0.q0.d2(; S"§s1") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r15", S"§r15") \/ (S"§s1" \| Literal("00")).iter(P"_", S"§r16", §tails∪0.q0.d3(; S"§r16")))
+
+§tails∪0.q0.d3(; S"§s1") = ((S"§s1" <| Singleton("00")).iter(P"_", S"§r17", S"§r17") \/ (S"§s1" \| Literal("00")).iter(P"_", S"§r18", §tails∪0.q0.d4(; S"§r18")))
+
+§tails∪0.q0.d4(; S"§s1") = (S"§s1" <| Singleton("00")).iter(P"_", S"§r19", S"§r19")
+
+main = scc(; S"g"("65.64.67.65.00"), §iter2.q0.d0("ε"; S"g"("65.64.67.65.00")), (§iter3.q0.d0("ε"; S"g"("65.64.67.65.00")) \/ §iter4.q0.d0("ε"; §iter2.q0.d0("ε"; S"g"("65.64.67.65.00")))))
+
+# S"g": 12 paths
+# value: 6 paths

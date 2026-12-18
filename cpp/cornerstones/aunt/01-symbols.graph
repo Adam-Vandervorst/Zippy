@@ -1,0 +1,25 @@
+# cornerstone aunt, target symbols: the optimized operation graph of each compiled routine
+== #main
+Routine[#main](): space
+0 ExtractSpaceMention[family](): space
+1 ExtractSpaceMention[people](): space
+2 Constant[parent](): path
+3 Unwrap[]((0,0), (0,2)): space
+4 Constant[child](): path
+5 Unwrap[]((0,0), (0,4)): space
+6 Constant[female](): path
+7 Unwrap[]((0,0), (0,6)): space
+8 Iteration[person]((0,1)): space
+  0 ExtractPathRef[person](): path
+  1 ExtractSpaceMention[_](): space
+  2 Concat[]((0,4), (1,0)): path
+  3 Unwrap[]((0,0), (1,2)): space
+  4 Restriction[]((0,5), (1,3)): space
+  5 TailsUnion[]((1,4)): space
+  6 Restriction[]((0,3), (1,5)): space
+  7 TailsUnion[]((1,6)): space
+  8 Subtraction[]((1,7), (1,3)): space
+  9 Intersection[]((1,8), (0,7)): space
+  10 Wrap[]((1,9), (1,0)): space
+9 Constant[Aunt](): path
+10 Wrap[]((0,8), (0,9)): space

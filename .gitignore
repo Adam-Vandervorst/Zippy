@@ -54,3 +54,6 @@ proofs/lean/.axioms_probe.lean
 
 # A6: the transfer checker's inputs, written by `sbt "testOnly morkl.SpatialTransferDump"` (see proofs/spatial/README.md)
 proofs/spatial/out/
+
+# the PathMap back-end's runtime build (rust/Cargo.toml)
+/rust/target/

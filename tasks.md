@@ -21,7 +21,7 @@ resource analysis, transformation proofs, and residual selection must all consum
 delta, stratification, and iteration laws are part of the Lean proof boundary.
 
 All compilation, tests, proof builds, benchmarks, and publication runs must execute on a provisioned
-`cpu-small` or larger Symba node.  Local work on the current machine is limited to reading and editing
+`cpu-small` or larger compute node.  Local work on the current machine is limited to reading and editing
 files.
 
 ## Completion rule

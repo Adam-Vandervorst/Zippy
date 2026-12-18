@@ -6546,7 +6546,7 @@ TRACK A′ — cornerstone coverage (item 4).
 ====================================================================================================
 
   HOST.  Run on this node (16 cores, 247 GB, the toolchain installed 2026-09-04).  tasks.md asks for a
-  provisioned `cpu-small`-or-larger Symba node; no Symba CLI is present here and no other node was
+  provisioned `cpu-small`-or-larger compute node; no node-provisioning CLI is present here and no other node was
   reachable, so every compilation, test and proof build below ran on this machine.  Recorded so the
   provenance is not silently upgraded.
 
@@ -6648,7 +6648,7 @@ TRACK A′ — cornerstone coverage (item 4).
 
 ## 2026-09-05 — tasks.md A4 + A5 + A6 (resource bounds, compositional calls, certified transfers)
 
-  HOST.  Same caveat as the A1–A3 record: no Symba CLI on this host, everything below ran locally
+  HOST.  Same caveat as the A1–A3 record: no node-provisioning CLI on this host, everything below ran locally
   (16 cores, 247 GB, JDK 21, Scala 3.8.1 / sbt 2.0.8, Lean 4.33.1 + Mathlib v4.33.1).  Runs longer
   than the harness's foreground limit were run detached and their logs read afterwards.
 
@@ -6807,7 +6807,7 @@ TRACK A′ — cornerstone coverage (item 4).
   commit 0737bb6, not touched here).  Nothing committed; everything staged.
 
 ================================================================================================
-2026-09-05  tasks.md C1–C4 — THE PROOF SPINE (local host, not a Symba `cpu-small` node: no Symba CLI
+2026-09-05  tasks.md C1–C4 — THE PROOF SPINE (local host, not a `cpu-small` compute node: no node-provisioning CLI
             here; 16 cores / 247 GB; Lean 4.33.1 + Mathlib v4.33.1; Scala 3.8.1 / sbt 2.0.8)
 ================================================================================================
 

@@ -1,0 +1,32 @@
+# The PathMap back-end's runtime: Zippy spaces as PathMap byte tries, the operators over them, and
+# the batch runner that transpiled programs link against (PathMapBackend.scala).
+#
+#   cargo build --release --manifest-path rust/Cargo.toml
+#
+# builds rust/target/release/libzippy_pm.rlib and its dependencies under rust/target/release/deps.
+# A batch of transpiled programs is then one `rustc` invocation against them; PathMapBackend.scala
+# finds the build through $ZIPPY_PM (that `target/release` directory).  The batch must be compiled
+# by the same rustc, with the same target features (`.cargo/config.toml`).
+[package]
+name = "zippy_pm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Adam-Vandervorst/PathMap#163 (focus_value_consistency) at its head: a subtrie includes the value at
+# its root, which makes `join_into`, `restrict`, `insert_prefix` and the k-path collapses Zippy's
+# Union, Restriction, Wrap, TailsUnion and TailsIntersection (PathMap#171,
+# lean/PrunedModel/Zippy.lean §10).  #171 adds only the Lean model and the differential fuzzer to it.
+# The timings in docs/PATHMAP.md add #172's `restrict` (only the overlap with a narrow right operand
+# is visited) through a cargo `[patch]` of this source, until one branch has both (PATHMAP.md §5).
+pathmap = { git = "https://github.com/Adam-Vandervorst/PathMap", rev = "864a2b8345cd1f5c6223362e3d15bd3b78857455", default-features = false, features = ["slim_ptrs", "jemalloc"] }
+smallvec = { version = "1.13", features = ["union", "const_generics"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "unwind"

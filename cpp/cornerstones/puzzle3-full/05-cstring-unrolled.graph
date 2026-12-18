@@ -1,0 +1,1491 @@
+# cornerstone puzzle3-full, target cstring-unrolled: the optimized operation graph of each compiled routine
+== #main
+Routine[#main](): space
+0 Literal[lit#430](): space
+1 Literal[lit#3](): space
+2 Constant[00](): path
+3 Literal[lit#432](): space
+4 Iteration[§b9]((0,3)): space
+  0 ExtractPathRef[§b9](): path
+  1 ExtractSpaceMention[§r21](): space
+  2 Restriction[]((1,1), (0,1)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r22](): space
+    2 Concat[]((1,0), (0,2)): path
+    3 Call[§iter3.body]((2,2), (2,1)): space
+  4 Raffination[]((1,1), (0,1)): space
+  5 Iteration[§b10]((1,4)): space
+    0 ExtractPathRef[§b10](): path
+    1 ExtractSpaceMention[§r23](): space
+    2 Restriction[]((2,1), (0,1)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r24](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,2)): path
+      4 Call[§iter3.body]((3,3), (3,1)): space
+  6 Union[]((1,3), (1,5)): space
+5 DeltaFixpoint[reach]((0,0)): space
+  0 ExtractSpaceMention[reach](): space
+  1 Restriction[]((1,0), (0,1)): space
+  2 Iteration[_]((1,1)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r145](): space
+    2 Restriction[]((2,1), (0,1)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r139](): space
+      2 Call[§iter21.body]((0,2), (0,2), (3,1), (0,4)): space
+    4 Raffination[]((2,1), (0,1)): space
+    5 Iteration[§b63]((2,4)): space
+      0 ExtractPathRef[§b63](): path
+      1 ExtractSpaceMention[§r140](): space
+      2 Restriction[]((3,1), (0,1)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r141](): space
+        2 Concat[]((3,0), (0,2)): path
+        3 Call[§iter21.body]((4,2), (0,2), (4,1), (0,4)): space
+      4 Raffination[]((3,1), (0,1)): space
+      5 Iteration[§b64]((3,4)): space
+        0 ExtractPathRef[§b64](): path
+        1 ExtractSpaceMention[§r142](): space
+        2 Restriction[]((4,1), (0,1)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[§r143](): space
+          2 Concat[]((3,0), (4,0)): path
+          3 Concat[]((5,2), (0,2)): path
+          4 Call[§iter21.body]((5,3), (0,2), (5,1), (0,4)): space
+      6 Union[]((3,3), (3,5)): space
+    6 Union[]((2,3), (2,5)): space
+  3 Raffination[]((1,0), (0,1)): space
+  4 Iteration[§b66]((1,3)): space
+    0 ExtractPathRef[§b66](): path
+    1 ExtractSpaceMention[§r146](): space
+    2 Restriction[]((2,1), (0,1)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r147](): space
+      2 Concat[]((2,0), (0,2)): path
+      3 Restriction[]((3,1), (0,1)): space
+      4 Iteration[_]((3,3)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r139](): space
+        2 Call[§iter21.body]((0,2), (3,2), (4,1), (0,4)): space
+      5 Raffination[]((3,1), (0,1)): space
+      6 Iteration[§b63]((3,5)): space
+        0 ExtractPathRef[§b63](): path
+        1 ExtractSpaceMention[§r140](): space
+        2 Restriction[]((4,1), (0,1)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[§r141](): space
+          2 Concat[]((4,0), (0,2)): path
+          3 Call[§iter21.body]((5,2), (3,2), (5,1), (0,4)): space
+        4 Raffination[]((4,1), (0,1)): space
+        5 Iteration[§b64]((4,4)): space
+          0 ExtractPathRef[§b64](): path
+          1 ExtractSpaceMention[§r142](): space
+          2 Restriction[]((5,1), (0,1)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[§r143](): space
+            2 Concat[]((4,0), (5,0)): path
+            3 Concat[]((6,2), (0,2)): path
+            4 Call[§iter21.body]((6,3), (3,2), (6,1), (0,4)): space
+        6 Union[]((4,3), (4,5)): space
+      7 Union[]((3,4), (3,6)): space
+    4 Raffination[]((2,1), (0,1)): space
+    5 Iteration[§b67]((2,4)): space
+      0 ExtractPathRef[§b67](): path
+      1 ExtractSpaceMention[§r148](): space
+      2 Restriction[]((3,1), (0,1)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r149](): space
+        2 Concat[]((2,0), (3,0)): path
+        3 Concat[]((4,2), (0,2)): path
+        4 Restriction[]((4,1), (0,1)): space
+        5 Iteration[_]((4,4)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[§r139](): space
+          2 Call[§iter21.body]((0,2), (4,3), (5,1), (0,4)): space
+        6 Raffination[]((4,1), (0,1)): space
+        7 Iteration[§b63]((4,6)): space
+          0 ExtractPathRef[§b63](): path
+          1 ExtractSpaceMention[§r140](): space
+          2 Restriction[]((5,1), (0,1)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[§r141](): space
+            2 Concat[]((5,0), (0,2)): path
+            3 Call[§iter21.body]((6,2), (4,3), (6,1), (0,4)): space
+          4 Raffination[]((5,1), (0,1)): space
+          5 Iteration[§b64]((5,4)): space
+            0 ExtractPathRef[§b64](): path
+            1 ExtractSpaceMention[§r142](): space
+            2 Restriction[]((6,1), (0,1)): space
+            3 Iteration[_]((6,2)): space
+              0 ExtractPathRef[_](): path
+              1 ExtractSpaceMention[§r143](): space
+              2 Concat[]((5,0), (6,0)): path
+              3 Concat[]((7,2), (0,2)): path
+              4 Call[§iter21.body]((7,3), (4,3), (7,1), (0,4)): space
+          6 Union[]((5,3), (5,5)): space
+        8 Union[]((4,5), (4,7)): space
+    6 Union[]((2,3), (2,5)): space
+  5 Union[]((1,2), (1,4)): space
+  6 Union[]((1,0), (1,5)): space
+== §iter21.body
+Routine[§iter21.body](): space
+0 ExtractPathRef[ft0](): path
+1 ExtractPathRef[q](): path
+2 ExtractSpaceMention[__n1h864931657](): space
+3 ExtractSpaceMention[#inv§iter21.body#0](): space
+4 Literal[lit#3](): space
+5 Restriction[]((0,2), (0,4)): space
+6 Constant[00](): path
+7 Singleton[]((0,1)): space
+8 Literal[lit#112](): space
+9 Intersection[]((0,7), (0,8)): space
+10 Restriction[]((0,9), (0,4)): space
+11 Iteration[_]((0,10)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r44](): space
+12 Raffination[]((0,9), (0,4)): space
+13 Iteration[_]((0,12)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r45](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r46](): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[_]((1,4)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r47](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r48](): space
+  6 Union[]((1,3), (1,5)): space
+14 Union[]((0,11), (0,13)): space
+15 Literal[lit#113](): space
+16 Intersection[]((0,7), (0,15)): space
+17 Restriction[]((0,16), (0,4)): space
+18 Iteration[_]((0,17)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r44](): space
+19 Raffination[]((0,16), (0,4)): space
+20 Iteration[_]((0,19)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r45](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r46](): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[_]((1,4)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r47](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r48](): space
+  6 Union[]((1,3), (1,5)): space
+21 Union[]((0,18), (0,20)): space
+22 Literal[lit#114](): space
+23 Intersection[]((0,7), (0,22)): space
+24 Restriction[]((0,23), (0,4)): space
+25 Iteration[_]((0,24)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r44](): space
+26 Raffination[]((0,23), (0,4)): space
+27 Iteration[_]((0,26)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r45](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r46](): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[_]((1,4)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r47](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r48](): space
+  6 Union[]((1,3), (1,5)): space
+28 Union[]((0,25), (0,27)): space
+29 Literal[lit#115](): space
+30 Intersection[]((0,7), (0,29)): space
+31 Restriction[]((0,30), (0,4)): space
+32 Iteration[_]((0,31)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r44](): space
+33 Raffination[]((0,30), (0,4)): space
+34 Iteration[_]((0,33)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r45](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r46](): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[_]((1,4)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r47](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r48](): space
+  6 Union[]((1,3), (1,5)): space
+35 Union[]((0,32), (0,34)): space
+36 Unwrap[]((0,3), (0,1)): space
+37 Restriction[]((0,36), (0,4)): space
+38 Raffination[]((0,36), (0,4)): space
+39 Iteration[_]((0,5)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r133](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r127](): space
+    2 Call[§iter19.body]((0,6), (0,0), (0,6), (0,1), (2,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[§b57]((1,4)): space
+    0 ExtractPathRef[§b57](): path
+    1 ExtractSpaceMention[§r128](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r129](): space
+      2 Concat[]((2,0), (0,6)): path
+      3 Call[§iter19.body]((3,2), (0,0), (0,6), (0,1), (3,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+    4 Raffination[]((2,1), (0,4)): space
+    5 Iteration[§b58]((2,4)): space
+      0 ExtractPathRef[§b58](): path
+      1 ExtractSpaceMention[§r130](): space
+      2 Restriction[]((3,1), (0,4)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r131](): space
+        2 Concat[]((2,0), (3,0)): path
+        3 Concat[]((4,2), (0,6)): path
+        4 Call[§iter19.body]((4,3), (0,0), (0,6), (0,1), (4,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+    6 Union[]((2,3), (2,5)): space
+  6 Union[]((1,3), (1,5)): space
+40 Raffination[]((0,2), (0,4)): space
+41 Iteration[§b60]((0,40)): space
+  0 ExtractPathRef[§b60](): path
+  1 ExtractSpaceMention[§r134](): space
+  2 Restriction[]((1,1), (0,4)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r135](): space
+    2 Concat[]((1,0), (0,6)): path
+    3 Restriction[]((2,1), (0,4)): space
+    4 Iteration[_]((2,3)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r127](): space
+      2 Call[§iter19.body]((0,6), (0,0), (2,2), (0,1), (3,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+    5 Raffination[]((2,1), (0,4)): space
+    6 Iteration[§b57]((2,5)): space
+      0 ExtractPathRef[§b57](): path
+      1 ExtractSpaceMention[§r128](): space
+      2 Restriction[]((3,1), (0,4)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r129](): space
+        2 Concat[]((3,0), (0,6)): path
+        3 Call[§iter19.body]((4,2), (0,0), (2,2), (0,1), (4,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+      4 Raffination[]((3,1), (0,4)): space
+      5 Iteration[§b58]((3,4)): space
+        0 ExtractPathRef[§b58](): path
+        1 ExtractSpaceMention[§r130](): space
+        2 Restriction[]((4,1), (0,4)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[§r131](): space
+          2 Concat[]((3,0), (4,0)): path
+          3 Concat[]((5,2), (0,6)): path
+          4 Call[§iter19.body]((5,3), (0,0), (2,2), (0,1), (5,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+      6 Union[]((3,3), (3,5)): space
+    7 Union[]((2,4), (2,6)): space
+  4 Raffination[]((1,1), (0,4)): space
+  5 Iteration[§b61]((1,4)): space
+    0 ExtractPathRef[§b61](): path
+    1 ExtractSpaceMention[§r136](): space
+    2 Restriction[]((2,1), (0,4)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r137](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,6)): path
+      4 Restriction[]((3,1), (0,4)): space
+      5 Iteration[_]((3,4)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[§r127](): space
+        2 Call[§iter19.body]((0,6), (0,0), (3,3), (0,1), (4,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+      6 Raffination[]((3,1), (0,4)): space
+      7 Iteration[§b57]((3,6)): space
+        0 ExtractPathRef[§b57](): path
+        1 ExtractSpaceMention[§r128](): space
+        2 Restriction[]((4,1), (0,4)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[§r129](): space
+          2 Concat[]((4,0), (0,6)): path
+          3 Call[§iter19.body]((5,2), (0,0), (3,3), (0,1), (5,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+        4 Raffination[]((4,1), (0,4)): space
+        5 Iteration[§b58]((4,4)): space
+          0 ExtractPathRef[§b58](): path
+          1 ExtractSpaceMention[§r130](): space
+          2 Restriction[]((5,1), (0,4)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[§r131](): space
+            2 Concat[]((4,0), (5,0)): path
+            3 Concat[]((6,2), (0,6)): path
+            4 Call[§iter19.body]((6,3), (0,0), (3,3), (0,1), (6,1), (0,14), (0,21), (0,28), (0,35), (0,37), (0,38), (0,3)): space
+        6 Union[]((4,3), (4,5)): space
+      8 Union[]((3,5), (3,7)): space
+  6 Union[]((1,3), (1,5)): space
+42 Union[]((0,39), (0,41)): space
+== §iter6.body
+Routine[§iter6.body](): space
+0 ExtractPathRef[l](): path
+1 ExtractPathRef[q](): path
+2 ExtractSpaceMention[t](): space
+3 ExtractSpaceMention[#inv§iter6.body#0](): space
+4 ExtractSpaceMention[#inv§iter6.body#1](): space
+5 Constant[00](): path
+6 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r32](): space
+  2 Unwrap[]((1,1), (0,0)): space
+  3 Wrap[]((1,2), (0,5)): space
+7 Literal[lit#3](): space
+8 Iteration[§b15]((0,4)): space
+  0 ExtractPathRef[§b15](): path
+  1 ExtractSpaceMention[§r33](): space
+  2 Restriction[]((1,1), (0,7)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r34](): space
+    2 Concat[]((1,0), (0,5)): path
+    3 Unwrap[]((2,1), (0,0)): space
+    4 Wrap[]((2,3), (2,2)): space
+  4 Raffination[]((1,1), (0,7)): space
+  5 Iteration[§b16]((1,4)): space
+    0 ExtractPathRef[§b16](): path
+    1 ExtractSpaceMention[§r35](): space
+    2 Restriction[]((2,1), (0,7)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r36](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,5)): path
+      4 Unwrap[]((3,1), (0,0)): space
+      5 Wrap[]((3,4), (3,3)): space
+  6 Union[]((1,3), (1,5)): space
+9 Union[]((0,6), (0,8)): space
+10 Composition[]((0,9), (0,2)): space
+== §iter3.body
+Routine[§iter3.body](): space
+0 ExtractPathRef[loc](): path
+1 ExtractSpaceMention[r](): space
+2 Literal[lit#3](): space
+3 Restriction[]((0,1), (0,2)): space
+4 Literal[lit#431](): space
+5 Constant[00](): path
+6 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r14](): space
+  2 Concat[]((0,0), (0,5)): path
+  3 Restriction[]((1,1), (0,2)): space
+  4 Iteration[_]((1,3)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  5 Composition[]((1,4), (0,2)): space
+  6 Raffination[]((1,1), (0,2)): space
+  7 Iteration[§b3]((1,6)): space
+    0 ExtractPathRef[§b3](): path
+    1 ExtractSpaceMention[§r9](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((2,0), (0,5)): path
+    5 Singleton[]((2,4)): space
+    6 Composition[]((2,3), (2,5)): space
+    7 Raffination[]((2,1), (0,2)): space
+    8 Iteration[§b4]((2,7)): space
+      0 ExtractPathRef[§b4](): path
+      1 ExtractSpaceMention[§r11](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((2,0), (3,0)): path
+      5 Concat[]((3,4), (0,5)): path
+      6 Singleton[]((3,5)): space
+      7 Composition[]((3,3), (3,6)): space
+    9 Union[]((2,6), (2,8)): space
+  8 Union[]((1,5), (1,7)): space
+  9 Raffination[]((0,4), (1,8)): space
+  10 Union[]((1,9), (1,1)): space
+  11 Wrap[]((1,10), (1,2)): space
+7 Raffination[]((0,1), (0,2)): space
+8 Iteration[§b6]((0,7)): space
+  0 ExtractPathRef[§b6](): path
+  1 ExtractSpaceMention[§r15](): space
+  2 Restriction[]((1,1), (0,2)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r16](): space
+    2 Concat[]((1,0), (0,5)): path
+    3 Concat[]((0,0), (2,2)): path
+    4 Restriction[]((2,1), (0,2)): space
+    5 Iteration[_]((2,4)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    6 Composition[]((2,5), (0,2)): space
+    7 Raffination[]((2,1), (0,2)): space
+    8 Iteration[§b3]((2,7)): space
+      0 ExtractPathRef[§b3](): path
+      1 ExtractSpaceMention[§r9](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((3,0), (0,5)): path
+      5 Singleton[]((3,4)): space
+      6 Composition[]((3,3), (3,5)): space
+      7 Raffination[]((3,1), (0,2)): space
+      8 Iteration[§b4]((3,7)): space
+        0 ExtractPathRef[§b4](): path
+        1 ExtractSpaceMention[§r11](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((3,0), (4,0)): path
+        5 Concat[]((4,4), (0,5)): path
+        6 Singleton[]((4,5)): space
+        7 Composition[]((4,3), (4,6)): space
+      9 Union[]((3,6), (3,8)): space
+    9 Union[]((2,6), (2,8)): space
+    10 Raffination[]((0,4), (2,9)): space
+    11 Union[]((2,10), (2,1)): space
+    12 Wrap[]((2,11), (2,3)): space
+  4 Raffination[]((1,1), (0,2)): space
+  5 Iteration[§b7]((1,4)): space
+    0 ExtractPathRef[§b7](): path
+    1 ExtractSpaceMention[§r17](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r18](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,5)): path
+      4 Concat[]((0,0), (3,3)): path
+      5 Restriction[]((3,1), (0,2)): space
+      6 Iteration[_]((3,5)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      7 Composition[]((3,6), (0,2)): space
+      8 Raffination[]((3,1), (0,2)): space
+      9 Iteration[§b3]((3,8)): space
+        0 ExtractPathRef[§b3](): path
+        1 ExtractSpaceMention[§r9](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((4,0), (0,5)): path
+        5 Singleton[]((4,4)): space
+        6 Composition[]((4,3), (4,5)): space
+        7 Raffination[]((4,1), (0,2)): space
+        8 Iteration[§b4]((4,7)): space
+          0 ExtractPathRef[§b4](): path
+          1 ExtractSpaceMention[§r11](): space
+          2 Restriction[]((5,1), (0,2)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[_](): space
+            2 Literal[lit#2](): space
+          4 Concat[]((4,0), (5,0)): path
+          5 Concat[]((5,4), (0,5)): path
+          6 Singleton[]((5,5)): space
+          7 Composition[]((5,3), (5,6)): space
+        9 Union[]((4,6), (4,8)): space
+      10 Union[]((3,7), (3,9)): space
+      11 Raffination[]((0,4), (3,10)): space
+      12 Union[]((3,11), (3,1)): space
+      13 Wrap[]((3,12), (3,4)): space
+  6 Union[]((1,3), (1,5)): space
+9 Union[]((0,6), (0,8)): space
+== §iter15.body
+Routine[§iter15.body](): space
+0 ExtractPathRef[~p6](): path
+1 ExtractSpaceMention[__n0h1772093474](): space
+2 Literal[lit#3](): space
+3 Restriction[]((0,1), (0,2)): space
+4 Literal[lit#433](): space
+5 Constant[63.33.00](): path
+6 Constant[00](): path
+7 Literal[lit#131](): space
+8 Constant[63.30.00](): path
+9 Concat[]((0,8), (0,0)): path
+10 Singleton[]((0,9)): space
+11 Union[]((0,7), (0,10)): space
+12 Literal[lit#435](): space
+13 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r95](): space
+  2 Union[]((0,11), (0,12)): space
+  3 Restriction[]((1,1), (0,2)): space
+  4 Iteration[_]((1,3)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  5 Composition[]((1,4), (0,4)): space
+  6 Raffination[]((1,1), (0,2)): space
+  7 Iteration[§b39]((1,6)): space
+    0 ExtractPathRef[§b39](): path
+    1 ExtractSpaceMention[§r90](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((2,0), (0,6)): path
+    5 Concat[]((0,5), (2,4)): path
+    6 Singleton[]((2,5)): space
+    7 Composition[]((2,3), (2,6)): space
+    8 Raffination[]((2,1), (0,2)): space
+    9 Iteration[§b40]((2,8)): space
+      0 ExtractPathRef[§b40](): path
+      1 ExtractSpaceMention[§r92](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((2,0), (3,0)): path
+      5 Concat[]((3,4), (0,6)): path
+      6 Concat[]((0,5), (3,5)): path
+      7 Singleton[]((3,6)): space
+      8 Composition[]((3,3), (3,7)): space
+    10 Union[]((2,7), (2,9)): space
+  8 Union[]((1,5), (1,7)): space
+  9 Iteration[_]((1,1)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  10 Composition[]((1,9), (1,2)): space
+  11 Union[]((1,8), (1,10)): space
+14 Raffination[]((0,1), (0,2)): space
+15 Constant[63.31.00](): path
+16 Iteration[§b42]((0,14)): space
+  0 ExtractPathRef[§b42](): path
+  1 ExtractSpaceMention[§r96](): space
+  2 Restriction[]((1,1), (0,2)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r97](): space
+    2 Concat[]((1,0), (0,6)): path
+    3 Concat[]((0,15), (2,2)): path
+    4 Singleton[]((2,3)): space
+    5 Union[]((0,11), (2,4)): space
+    6 Restriction[]((2,1), (0,2)): space
+    7 Iteration[_]((2,6)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    8 Composition[]((2,7), (0,4)): space
+    9 Raffination[]((2,1), (0,2)): space
+    10 Iteration[§b39]((2,9)): space
+      0 ExtractPathRef[§b39](): path
+      1 ExtractSpaceMention[§r90](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((3,0), (0,6)): path
+      5 Concat[]((0,5), (3,4)): path
+      6 Singleton[]((3,5)): space
+      7 Composition[]((3,3), (3,6)): space
+      8 Raffination[]((3,1), (0,2)): space
+      9 Iteration[§b40]((3,8)): space
+        0 ExtractPathRef[§b40](): path
+        1 ExtractSpaceMention[§r92](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((3,0), (4,0)): path
+        5 Concat[]((4,4), (0,6)): path
+        6 Concat[]((0,5), (4,5)): path
+        7 Singleton[]((4,6)): space
+        8 Composition[]((4,3), (4,7)): space
+      10 Union[]((3,7), (3,9)): space
+    11 Union[]((2,8), (2,10)): space
+    12 Iteration[_]((2,1)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    13 Composition[]((2,12), (2,5)): space
+    14 Union[]((2,11), (2,13)): space
+  4 Raffination[]((1,1), (0,2)): space
+  5 Iteration[§b43]((1,4)): space
+    0 ExtractPathRef[§b43](): path
+    1 ExtractSpaceMention[§r98](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r99](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,6)): path
+      4 Concat[]((0,15), (3,3)): path
+      5 Singleton[]((3,4)): space
+      6 Union[]((0,11), (3,5)): space
+      7 Restriction[]((3,1), (0,2)): space
+      8 Iteration[_]((3,7)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      9 Composition[]((3,8), (0,4)): space
+      10 Raffination[]((3,1), (0,2)): space
+      11 Iteration[§b39]((3,10)): space
+        0 ExtractPathRef[§b39](): path
+        1 ExtractSpaceMention[§r90](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((4,0), (0,6)): path
+        5 Concat[]((0,5), (4,4)): path
+        6 Singleton[]((4,5)): space
+        7 Composition[]((4,3), (4,6)): space
+        8 Raffination[]((4,1), (0,2)): space
+        9 Iteration[§b40]((4,8)): space
+          0 ExtractPathRef[§b40](): path
+          1 ExtractSpaceMention[§r92](): space
+          2 Restriction[]((5,1), (0,2)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[_](): space
+            2 Literal[lit#2](): space
+          4 Concat[]((4,0), (5,0)): path
+          5 Concat[]((5,4), (0,6)): path
+          6 Concat[]((0,5), (5,5)): path
+          7 Singleton[]((5,6)): space
+          8 Composition[]((5,3), (5,7)): space
+        10 Union[]((4,7), (4,9)): space
+      12 Union[]((3,9), (3,11)): space
+      13 Iteration[_]((3,1)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      14 Composition[]((3,13), (3,6)): space
+      15 Union[]((3,12), (3,14)): space
+  6 Union[]((1,3), (1,5)): space
+17 Union[]((0,13), (0,16)): space
+== §iter12.body
+Routine[§iter12.body](): space
+0 ExtractPathRef[~p3](): path
+1 ExtractSpaceMention[__n0h1382268480](): space
+2 Literal[lit#3](): space
+3 Restriction[]((0,1), (0,2)): space
+4 Literal[lit#433](): space
+5 Constant[63.33.00](): path
+6 Constant[00](): path
+7 Literal[lit#135](): space
+8 Constant[63.30.00](): path
+9 Concat[]((0,8), (0,0)): path
+10 Singleton[]((0,9)): space
+11 Union[]((0,7), (0,10)): space
+12 Literal[lit#434](): space
+13 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r76](): space
+  2 Union[]((0,11), (0,12)): space
+  3 Restriction[]((1,1), (0,2)): space
+  4 Iteration[_]((1,3)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  5 Composition[]((1,4), (0,4)): space
+  6 Raffination[]((1,1), (0,2)): space
+  7 Iteration[§b30]((1,6)): space
+    0 ExtractPathRef[§b30](): path
+    1 ExtractSpaceMention[§r71](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((2,0), (0,6)): path
+    5 Concat[]((0,5), (2,4)): path
+    6 Singleton[]((2,5)): space
+    7 Composition[]((2,3), (2,6)): space
+    8 Raffination[]((2,1), (0,2)): space
+    9 Iteration[§b31]((2,8)): space
+      0 ExtractPathRef[§b31](): path
+      1 ExtractSpaceMention[§r73](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((2,0), (3,0)): path
+      5 Concat[]((3,4), (0,6)): path
+      6 Concat[]((0,5), (3,5)): path
+      7 Singleton[]((3,6)): space
+      8 Composition[]((3,3), (3,7)): space
+    10 Union[]((2,7), (2,9)): space
+  8 Union[]((1,5), (1,7)): space
+  9 Iteration[_]((1,1)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  10 Composition[]((1,9), (1,2)): space
+  11 Union[]((1,8), (1,10)): space
+14 Raffination[]((0,1), (0,2)): space
+15 Constant[63.32.00](): path
+16 Iteration[§b33]((0,14)): space
+  0 ExtractPathRef[§b33](): path
+  1 ExtractSpaceMention[§r77](): space
+  2 Restriction[]((1,1), (0,2)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r78](): space
+    2 Concat[]((1,0), (0,6)): path
+    3 Concat[]((0,15), (2,2)): path
+    4 Singleton[]((2,3)): space
+    5 Union[]((0,11), (2,4)): space
+    6 Restriction[]((2,1), (0,2)): space
+    7 Iteration[_]((2,6)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    8 Composition[]((2,7), (0,4)): space
+    9 Raffination[]((2,1), (0,2)): space
+    10 Iteration[§b30]((2,9)): space
+      0 ExtractPathRef[§b30](): path
+      1 ExtractSpaceMention[§r71](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((3,0), (0,6)): path
+      5 Concat[]((0,5), (3,4)): path
+      6 Singleton[]((3,5)): space
+      7 Composition[]((3,3), (3,6)): space
+      8 Raffination[]((3,1), (0,2)): space
+      9 Iteration[§b31]((3,8)): space
+        0 ExtractPathRef[§b31](): path
+        1 ExtractSpaceMention[§r73](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((3,0), (4,0)): path
+        5 Concat[]((4,4), (0,6)): path
+        6 Concat[]((0,5), (4,5)): path
+        7 Singleton[]((4,6)): space
+        8 Composition[]((4,3), (4,7)): space
+      10 Union[]((3,7), (3,9)): space
+    11 Union[]((2,8), (2,10)): space
+    12 Iteration[_]((2,1)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    13 Composition[]((2,12), (2,5)): space
+    14 Union[]((2,11), (2,13)): space
+  4 Raffination[]((1,1), (0,2)): space
+  5 Iteration[§b34]((1,4)): space
+    0 ExtractPathRef[§b34](): path
+    1 ExtractSpaceMention[§r79](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r80](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,6)): path
+      4 Concat[]((0,15), (3,3)): path
+      5 Singleton[]((3,4)): space
+      6 Union[]((0,11), (3,5)): space
+      7 Restriction[]((3,1), (0,2)): space
+      8 Iteration[_]((3,7)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      9 Composition[]((3,8), (0,4)): space
+      10 Raffination[]((3,1), (0,2)): space
+      11 Iteration[§b30]((3,10)): space
+        0 ExtractPathRef[§b30](): path
+        1 ExtractSpaceMention[§r71](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((4,0), (0,6)): path
+        5 Concat[]((0,5), (4,4)): path
+        6 Singleton[]((4,5)): space
+        7 Composition[]((4,3), (4,6)): space
+        8 Raffination[]((4,1), (0,2)): space
+        9 Iteration[§b31]((4,8)): space
+          0 ExtractPathRef[§b31](): path
+          1 ExtractSpaceMention[§r73](): space
+          2 Restriction[]((5,1), (0,2)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[_](): space
+            2 Literal[lit#2](): space
+          4 Concat[]((4,0), (5,0)): path
+          5 Concat[]((5,4), (0,6)): path
+          6 Concat[]((0,5), (5,5)): path
+          7 Singleton[]((5,6)): space
+          8 Composition[]((5,3), (5,7)): space
+        10 Union[]((4,7), (4,9)): space
+      12 Union[]((3,9), (3,11)): space
+      13 Iteration[_]((3,1)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      14 Composition[]((3,13), (3,6)): space
+      15 Union[]((3,12), (3,14)): space
+  6 Union[]((1,3), (1,5)): space
+17 Union[]((0,13), (0,16)): space
+== §iter4.body
+Routine[§iter4.body](): space
+0 ExtractPathRef[act](): path
+1 ExtractPathRef[q](): path
+2 ExtractSpaceMention[ass](): space
+3 ExtractSpaceMention[#inv§iter4.body#0](): space
+4 Concat[]((0,1), (0,0)): path
+5 Concat[]((0,4), (0,1)): path
+6 Unwrap[]((0,3), (0,5)): space
+7 Literal[lit#3](): space
+8 Restriction[]((0,6), (0,7)): space
+9 Iteration[_]((0,8)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r1](): space
+  2 Empty[](): space
+10 Raffination[]((0,6), (0,7)): space
+11 Constant[00](): path
+12 Literal[lit#112](): space
+13 Constant[63.31.00](): path
+14 Unwrap[]((0,2), (0,13)): space
+15 Constant[63.32.00](): path
+16 Unwrap[]((0,2), (0,15)): space
+17 Composition[]((0,14), (0,16)): space
+18 Constant[63.33.00](): path
+19 Unwrap[]((0,2), (0,18)): space
+20 Composition[]((0,17), (0,19)): space
+21 Literal[lit#113](): space
+22 Constant[63.30.00](): path
+23 Unwrap[]((0,2), (0,22)): space
+24 Composition[]((0,23), (0,16)): space
+25 Composition[]((0,24), (0,19)): space
+26 Literal[lit#114](): space
+27 Composition[]((0,23), (0,14)): space
+28 Composition[]((0,27), (0,19)): space
+29 Literal[lit#115](): space
+30 Composition[]((0,27), (0,16)): space
+31 Iteration[§b0]((0,10)): space
+  0 ExtractPathRef[§b0](): path
+  1 ExtractSpaceMention[§r2](): space
+  2 Restriction[]((1,1), (0,7)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  4 Concat[]((1,0), (0,11)): path
+  5 Singleton[]((1,4)): space
+  6 Intersection[]((1,5), (0,12)): space
+  7 Composition[]((1,6), (0,20)): space
+  8 Intersection[]((1,5), (0,21)): space
+  9 Composition[]((1,8), (0,25)): space
+  10 Union[]((1,7), (1,9)): space
+  11 Intersection[]((1,5), (0,26)): space
+  12 Composition[]((1,11), (0,28)): space
+  13 Union[]((1,10), (1,12)): space
+  14 Intersection[]((1,5), (0,29)): space
+  15 Composition[]((1,14), (0,30)): space
+  16 Union[]((1,13), (1,15)): space
+  17 Composition[]((1,3), (1,16)): space
+  18 Raffination[]((1,1), (0,7)): space
+  19 Iteration[§b1]((1,18)): space
+    0 ExtractPathRef[§b1](): path
+    1 ExtractSpaceMention[§r4](): space
+    2 Restriction[]((2,1), (0,7)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((1,0), (2,0)): path
+    5 Concat[]((2,4), (0,11)): path
+    6 Singleton[]((2,5)): space
+    7 Intersection[]((2,6), (0,12)): space
+    8 Composition[]((2,7), (0,20)): space
+    9 Intersection[]((2,6), (0,21)): space
+    10 Composition[]((2,9), (0,25)): space
+    11 Union[]((2,8), (2,10)): space
+    12 Intersection[]((2,6), (0,26)): space
+    13 Composition[]((2,12), (0,28)): space
+    14 Union[]((2,11), (2,13)): space
+    15 Intersection[]((2,6), (0,29)): space
+    16 Composition[]((2,15), (0,30)): space
+    17 Union[]((2,14), (2,16)): space
+    18 Composition[]((2,3), (2,17)): space
+  20 Union[]((1,17), (1,19)): space
+32 Union[]((0,9), (0,31)): space
+== §iter19.body
+Routine[§iter19.body](): space
+0 ExtractPathRef[ft2](): path
+1 ExtractPathRef[ft0](): path
+2 ExtractPathRef[ft1](): path
+3 ExtractPathRef[q](): path
+4 ExtractSpaceMention[§r126](): space
+5 ExtractSpaceMention[#inv§iter19.body#0](): space
+6 ExtractSpaceMention[#inv§iter19.body#1](): space
+7 ExtractSpaceMention[#inv§iter19.body#2](): space
+8 ExtractSpaceMention[#inv§iter19.body#3](): space
+9 ExtractSpaceMention[#inv§iter19.body#4](): space
+10 ExtractSpaceMention[#inv§iter19.body#5](): space
+11 ExtractSpaceMention[#inv§iter19.body#6](): space
+12 Concat[]((0,1), (0,2)): path
+13 Concat[]((0,12), (0,0)): path
+14 Singleton[]((0,13)): space
+15 Literal[lit#3](): space
+16 Restriction[]((0,14), (0,15)): space
+17 Constant[00](): path
+18 Iteration[_]((0,16)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r63](): space
+  2 Call[§iter9.body]((0,17), (1,1)): space
+19 Raffination[]((0,14), (0,15)): space
+20 Iteration[§b27]((0,19)): space
+  0 ExtractPathRef[§b27](): path
+  1 ExtractSpaceMention[§r64](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r65](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter9.body]((2,2), (2,1)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b28]((1,4)): space
+    0 ExtractPathRef[§b28](): path
+    1 ExtractSpaceMention[§r66](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r67](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter9.body]((3,3), (3,1)): space
+  6 Union[]((1,3), (1,5)): space
+21 Union[]((0,18), (0,20)): space
+22 Composition[]((0,5), (0,21)): space
+23 Iteration[_]((0,16)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r82](): space
+  2 Call[§iter12.body]((0,17), (1,1)): space
+24 Iteration[§b36]((0,19)): space
+  0 ExtractPathRef[§b36](): path
+  1 ExtractSpaceMention[§r83](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r84](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter12.body]((2,2), (2,1)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b37]((1,4)): space
+    0 ExtractPathRef[§b37](): path
+    1 ExtractSpaceMention[§r85](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r86](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter12.body]((3,3), (3,1)): space
+  6 Union[]((1,3), (1,5)): space
+25 Union[]((0,23), (0,24)): space
+26 Composition[]((0,6), (0,25)): space
+27 Union[]((0,22), (0,26)): space
+28 Iteration[_]((0,16)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r101](): space
+  2 Call[§iter15.body]((0,17), (1,1)): space
+29 Iteration[§b45]((0,19)): space
+  0 ExtractPathRef[§b45](): path
+  1 ExtractSpaceMention[§r102](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r103](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter15.body]((2,2), (2,1)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b46]((1,4)): space
+    0 ExtractPathRef[§b46](): path
+    1 ExtractSpaceMention[§r104](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r105](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter15.body]((3,3), (3,1)): space
+  6 Union[]((1,3), (1,5)): space
+30 Union[]((0,28), (0,29)): space
+31 Composition[]((0,7), (0,30)): space
+32 Union[]((0,27), (0,31)): space
+33 Iteration[_]((0,16)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r120](): space
+  2 Call[§iter18.body]((0,17), (1,1)): space
+34 Iteration[§b54]((0,19)): space
+  0 ExtractPathRef[§b54](): path
+  1 ExtractSpaceMention[§r121](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r122](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter18.body]((2,2), (2,1)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b55]((1,4)): space
+    0 ExtractPathRef[§b55](): path
+    1 ExtractSpaceMention[§r123](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r124](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter18.body]((3,3), (3,1)): space
+  6 Union[]((1,3), (1,5)): space
+35 Union[]((0,33), (0,34)): space
+36 Composition[]((0,8), (0,35)): space
+37 Union[]((0,32), (0,36)): space
+38 Restriction[]((0,37), (0,15)): space
+39 Iteration[_]((0,38)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r38](): space
+  2 Call[§iter6.body]((0,17), (0,3), (1,1), (0,9), (0,10)): space
+40 Raffination[]((0,37), (0,15)): space
+41 Iteration[§b18]((0,40)): space
+  0 ExtractPathRef[§b18](): path
+  1 ExtractSpaceMention[§r39](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r40](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter6.body]((2,2), (0,3), (2,1), (0,9), (0,10)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b19]((1,4)): space
+    0 ExtractPathRef[§b19](): path
+    1 ExtractSpaceMention[§r41](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r42](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter6.body]((3,3), (0,3), (3,1), (0,9), (0,10)): space
+  6 Union[]((1,3), (1,5)): space
+42 Union[]((0,39), (0,41)): space
+43 Restriction[]((0,42), (0,15)): space
+44 Iteration[_]((0,43)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r26](): space
+  2 Call[§iter4.body]((0,17), (0,3), (1,1), (0,11)): space
+45 Raffination[]((0,42), (0,15)): space
+46 Iteration[§b12]((0,45)): space
+  0 ExtractPathRef[§b12](): path
+  1 ExtractSpaceMention[§r27](): space
+  2 Restriction[]((1,1), (0,15)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r28](): space
+    2 Concat[]((1,0), (0,17)): path
+    3 Call[§iter4.body]((2,2), (0,3), (2,1), (0,11)): space
+  4 Raffination[]((1,1), (0,15)): space
+  5 Iteration[§b13]((1,4)): space
+    0 ExtractPathRef[§b13](): path
+    1 ExtractSpaceMention[§r29](): space
+    2 Restriction[]((2,1), (0,15)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r30](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,17)): path
+      4 Call[§iter4.body]((3,3), (0,3), (3,1), (0,11)): space
+  6 Union[]((1,3), (1,5)): space
+47 Union[]((0,44), (0,46)): space
+== §iter9.body
+Routine[§iter9.body](): space
+0 ExtractPathRef[~p0](): path
+1 ExtractSpaceMention[__n0h1613026978](): space
+2 Literal[lit#3](): space
+3 Restriction[]((0,1), (0,2)): space
+4 Literal[lit#433](): space
+5 Constant[63.33.00](): path
+6 Constant[00](): path
+7 Literal[lit#132](): space
+8 Constant[63.31.00](): path
+9 Concat[]((0,8), (0,0)): path
+10 Singleton[]((0,9)): space
+11 Union[]((0,7), (0,10)): space
+12 Literal[lit#434](): space
+13 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r57](): space
+  2 Union[]((0,11), (0,12)): space
+  3 Restriction[]((1,1), (0,2)): space
+  4 Iteration[_]((1,3)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  5 Composition[]((1,4), (0,4)): space
+  6 Raffination[]((1,1), (0,2)): space
+  7 Iteration[§b21]((1,6)): space
+    0 ExtractPathRef[§b21](): path
+    1 ExtractSpaceMention[§r52](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((2,0), (0,6)): path
+    5 Concat[]((0,5), (2,4)): path
+    6 Singleton[]((2,5)): space
+    7 Composition[]((2,3), (2,6)): space
+    8 Raffination[]((2,1), (0,2)): space
+    9 Iteration[§b22]((2,8)): space
+      0 ExtractPathRef[§b22](): path
+      1 ExtractSpaceMention[§r54](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((2,0), (3,0)): path
+      5 Concat[]((3,4), (0,6)): path
+      6 Concat[]((0,5), (3,5)): path
+      7 Singleton[]((3,6)): space
+      8 Composition[]((3,3), (3,7)): space
+    10 Union[]((2,7), (2,9)): space
+  8 Union[]((1,5), (1,7)): space
+  9 Iteration[_]((1,1)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  10 Composition[]((1,9), (1,2)): space
+  11 Union[]((1,8), (1,10)): space
+14 Raffination[]((0,1), (0,2)): space
+15 Constant[63.32.00](): path
+16 Iteration[§b24]((0,14)): space
+  0 ExtractPathRef[§b24](): path
+  1 ExtractSpaceMention[§r58](): space
+  2 Restriction[]((1,1), (0,2)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r59](): space
+    2 Concat[]((1,0), (0,6)): path
+    3 Concat[]((0,15), (2,2)): path
+    4 Singleton[]((2,3)): space
+    5 Union[]((0,11), (2,4)): space
+    6 Restriction[]((2,1), (0,2)): space
+    7 Iteration[_]((2,6)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    8 Composition[]((2,7), (0,4)): space
+    9 Raffination[]((2,1), (0,2)): space
+    10 Iteration[§b21]((2,9)): space
+      0 ExtractPathRef[§b21](): path
+      1 ExtractSpaceMention[§r52](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((3,0), (0,6)): path
+      5 Concat[]((0,5), (3,4)): path
+      6 Singleton[]((3,5)): space
+      7 Composition[]((3,3), (3,6)): space
+      8 Raffination[]((3,1), (0,2)): space
+      9 Iteration[§b22]((3,8)): space
+        0 ExtractPathRef[§b22](): path
+        1 ExtractSpaceMention[§r54](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((3,0), (4,0)): path
+        5 Concat[]((4,4), (0,6)): path
+        6 Concat[]((0,5), (4,5)): path
+        7 Singleton[]((4,6)): space
+        8 Composition[]((4,3), (4,7)): space
+      10 Union[]((3,7), (3,9)): space
+    11 Union[]((2,8), (2,10)): space
+    12 Iteration[_]((2,1)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    13 Composition[]((2,12), (2,5)): space
+    14 Union[]((2,11), (2,13)): space
+  4 Raffination[]((1,1), (0,2)): space
+  5 Iteration[§b25]((1,4)): space
+    0 ExtractPathRef[§b25](): path
+    1 ExtractSpaceMention[§r60](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r61](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,6)): path
+      4 Concat[]((0,15), (3,3)): path
+      5 Singleton[]((3,4)): space
+      6 Union[]((0,11), (3,5)): space
+      7 Restriction[]((3,1), (0,2)): space
+      8 Iteration[_]((3,7)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      9 Composition[]((3,8), (0,4)): space
+      10 Raffination[]((3,1), (0,2)): space
+      11 Iteration[§b21]((3,10)): space
+        0 ExtractPathRef[§b21](): path
+        1 ExtractSpaceMention[§r52](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((4,0), (0,6)): path
+        5 Concat[]((0,5), (4,4)): path
+        6 Singleton[]((4,5)): space
+        7 Composition[]((4,3), (4,6)): space
+        8 Raffination[]((4,1), (0,2)): space
+        9 Iteration[§b22]((4,8)): space
+          0 ExtractPathRef[§b22](): path
+          1 ExtractSpaceMention[§r54](): space
+          2 Restriction[]((5,1), (0,2)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[_](): space
+            2 Literal[lit#2](): space
+          4 Concat[]((4,0), (5,0)): path
+          5 Concat[]((5,4), (0,6)): path
+          6 Concat[]((0,5), (5,5)): path
+          7 Singleton[]((5,6)): space
+          8 Composition[]((5,3), (5,7)): space
+        10 Union[]((4,7), (4,9)): space
+      12 Union[]((3,9), (3,11)): space
+      13 Iteration[_]((3,1)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      14 Composition[]((3,13), (3,6)): space
+      15 Union[]((3,12), (3,14)): space
+  6 Union[]((1,3), (1,5)): space
+17 Union[]((0,13), (0,16)): space
+== §iter18.body
+Routine[§iter18.body](): space
+0 ExtractPathRef[~p9](): path
+1 ExtractSpaceMention[__n0h1040868484](): space
+2 Literal[lit#3](): space
+3 Restriction[]((0,1), (0,2)): space
+4 Literal[lit#434](): space
+5 Constant[63.32.00](): path
+6 Constant[00](): path
+7 Literal[lit#134](): space
+8 Constant[63.30.00](): path
+9 Concat[]((0,8), (0,0)): path
+10 Singleton[]((0,9)): space
+11 Union[]((0,7), (0,10)): space
+12 Literal[lit#435](): space
+13 Iteration[_]((0,3)): space
+  0 ExtractPathRef[_](): path
+  1 ExtractSpaceMention[§r114](): space
+  2 Union[]((0,11), (0,12)): space
+  3 Restriction[]((1,1), (0,2)): space
+  4 Iteration[_]((1,3)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  5 Composition[]((1,4), (0,4)): space
+  6 Raffination[]((1,1), (0,2)): space
+  7 Iteration[§b48]((1,6)): space
+    0 ExtractPathRef[§b48](): path
+    1 ExtractSpaceMention[§r109](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    4 Concat[]((2,0), (0,6)): path
+    5 Concat[]((0,5), (2,4)): path
+    6 Singleton[]((2,5)): space
+    7 Composition[]((2,3), (2,6)): space
+    8 Raffination[]((2,1), (0,2)): space
+    9 Iteration[§b49]((2,8)): space
+      0 ExtractPathRef[§b49](): path
+      1 ExtractSpaceMention[§r111](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((2,0), (3,0)): path
+      5 Concat[]((3,4), (0,6)): path
+      6 Concat[]((0,5), (3,5)): path
+      7 Singleton[]((3,6)): space
+      8 Composition[]((3,3), (3,7)): space
+    10 Union[]((2,7), (2,9)): space
+  8 Union[]((1,5), (1,7)): space
+  9 Iteration[_]((1,1)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[_](): space
+    2 Literal[lit#2](): space
+  10 Composition[]((1,9), (1,2)): space
+  11 Union[]((1,8), (1,10)): space
+14 Raffination[]((0,1), (0,2)): space
+15 Constant[63.31.00](): path
+16 Iteration[§b51]((0,14)): space
+  0 ExtractPathRef[§b51](): path
+  1 ExtractSpaceMention[§r115](): space
+  2 Restriction[]((1,1), (0,2)): space
+  3 Iteration[_]((1,2)): space
+    0 ExtractPathRef[_](): path
+    1 ExtractSpaceMention[§r116](): space
+    2 Concat[]((1,0), (0,6)): path
+    3 Concat[]((0,15), (2,2)): path
+    4 Singleton[]((2,3)): space
+    5 Union[]((0,11), (2,4)): space
+    6 Restriction[]((2,1), (0,2)): space
+    7 Iteration[_]((2,6)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    8 Composition[]((2,7), (0,4)): space
+    9 Raffination[]((2,1), (0,2)): space
+    10 Iteration[§b48]((2,9)): space
+      0 ExtractPathRef[§b48](): path
+      1 ExtractSpaceMention[§r109](): space
+      2 Restriction[]((3,1), (0,2)): space
+      3 Iteration[_]((3,2)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      4 Concat[]((3,0), (0,6)): path
+      5 Concat[]((0,5), (3,4)): path
+      6 Singleton[]((3,5)): space
+      7 Composition[]((3,3), (3,6)): space
+      8 Raffination[]((3,1), (0,2)): space
+      9 Iteration[§b49]((3,8)): space
+        0 ExtractPathRef[§b49](): path
+        1 ExtractSpaceMention[§r111](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((3,0), (4,0)): path
+        5 Concat[]((4,4), (0,6)): path
+        6 Concat[]((0,5), (4,5)): path
+        7 Singleton[]((4,6)): space
+        8 Composition[]((4,3), (4,7)): space
+      10 Union[]((3,7), (3,9)): space
+    11 Union[]((2,8), (2,10)): space
+    12 Iteration[_]((2,1)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[_](): space
+      2 Literal[lit#2](): space
+    13 Composition[]((2,12), (2,5)): space
+    14 Union[]((2,11), (2,13)): space
+  4 Raffination[]((1,1), (0,2)): space
+  5 Iteration[§b52]((1,4)): space
+    0 ExtractPathRef[§b52](): path
+    1 ExtractSpaceMention[§r117](): space
+    2 Restriction[]((2,1), (0,2)): space
+    3 Iteration[_]((2,2)): space
+      0 ExtractPathRef[_](): path
+      1 ExtractSpaceMention[§r118](): space
+      2 Concat[]((1,0), (2,0)): path
+      3 Concat[]((3,2), (0,6)): path
+      4 Concat[]((0,15), (3,3)): path
+      5 Singleton[]((3,4)): space
+      6 Union[]((0,11), (3,5)): space
+      7 Restriction[]((3,1), (0,2)): space
+      8 Iteration[_]((3,7)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      9 Composition[]((3,8), (0,4)): space
+      10 Raffination[]((3,1), (0,2)): space
+      11 Iteration[§b48]((3,10)): space
+        0 ExtractPathRef[§b48](): path
+        1 ExtractSpaceMention[§r109](): space
+        2 Restriction[]((4,1), (0,2)): space
+        3 Iteration[_]((4,2)): space
+          0 ExtractPathRef[_](): path
+          1 ExtractSpaceMention[_](): space
+          2 Literal[lit#2](): space
+        4 Concat[]((4,0), (0,6)): path
+        5 Concat[]((0,5), (4,4)): path
+        6 Singleton[]((4,5)): space
+        7 Composition[]((4,3), (4,6)): space
+        8 Raffination[]((4,1), (0,2)): space
+        9 Iteration[§b49]((4,8)): space
+          0 ExtractPathRef[§b49](): path
+          1 ExtractSpaceMention[§r111](): space
+          2 Restriction[]((5,1), (0,2)): space
+          3 Iteration[_]((5,2)): space
+            0 ExtractPathRef[_](): path
+            1 ExtractSpaceMention[_](): space
+            2 Literal[lit#2](): space
+          4 Concat[]((4,0), (5,0)): path
+          5 Concat[]((5,4), (0,6)): path
+          6 Concat[]((0,5), (5,5)): path
+          7 Singleton[]((5,6)): space
+          8 Composition[]((5,3), (5,7)): space
+        10 Union[]((4,7), (4,9)): space
+      12 Union[]((3,9), (3,11)): space
+      13 Iteration[_]((3,1)): space
+        0 ExtractPathRef[_](): path
+        1 ExtractSpaceMention[_](): space
+        2 Literal[lit#2](): space
+      14 Composition[]((3,13), (3,6)): space
+      15 Union[]((3,12), (3,14)): space
+  6 Union[]((1,3), (1,5)): space
+17 Union[]((0,13), (0,16)): space
