@@ -8,7 +8,7 @@ concat-singleton-iter	SCHEMATIC	keyfold_iter.smt2	iteration body concat with the
 iter-union-indep	FILE	laws/law_guard_hoist.smt2	gated hoist; the bare-hoist unsoundness is documented in formal.egg (fail-check)
 unwrap-merge	FILE	laws/law_unwrap_merge.smt2	adjacent unwraps merge
 wrap-iter	FILE	laws/law_guard_hoist.smt2	invariant wrap hoisted out of iteration
-iter-ident	SCHEMATIC	keyfold_iter.smt2	identity iteration
+iter-ident	FILE	laws/law_iter_ident.smt2	identity iteration: A \ {ε}, under an invariant prefix (it returned A until 2026-11-16)
 concat-path	DEFINITIONAL	laws/law_append_assoc.smt2	path constant folding (canonical right rotation)
 iterate-literal-union	SCHEMATIC	keyfold_iter.smt2	iteration over exact ground keys = union of body instances
 unwrap-concat-unwraps	FILE	laws/law_unwrap_merge.smt2	unwrap chains as one concat unwrap
@@ -73,6 +73,8 @@ iter-comp-right-hoist	FILE	laws/law_iter_comp_right_hoist.smt2	profile; invarian
 raffination-push	FILE	laws/law_raff_push.smt2	profile; raffination through subject ops + prefix unions (pointwise)
 raff-restrict-algebra	FILE	laws/law_raff_restrict_algebra.smt2	profile; partition annihilation/idempotence/recovery/commute
 restrict-raff-wrap-both	FILE	laws/law_restrict_wrap_both.smt2,laws/law_raff_wrap_both.smt2	profile; descend below a common wrap prefix
+tailsu-consume	FILE	laws/law_tailsu_push.smt2,laws/law_consume_iter.smt2,laws/law_consume_wrap.smt2	TailsUnion moved through ∪ and loop bodies to the one-item wraps it cancels (guided: only where it cancels one)
+unwrap-consume	FILE	laws/law_unwrap_push.smt2,laws/law_consume_iter.smt2,laws/law_consume_wrap.smt2	Unwrap moved through ∪ and loop bodies to the wraps whose prefix it cancels (guided: only where it cancels one)
 iter-setop-merge	FILE	laws/law_iter_merge.smt2	triple census; GUARDED: keyed bodies make groups independent — ∩/\ move through same-source iterations; ∪ free (gated off invariant bodies vs IterUnion_Indep)
 union-chain-tailsu	FILE	laws/law_union_chain_tailsu.smt2	comm-assoc reordering natively: ≥4-ary ∪ chains as TailsUnion over synthetic tags; CERTIFIED but NOT DEFAULT (measured regression on small branches); ∩ analogue (sentinel) documented OPEN — no ≥3-ary ∩ occurs in the applications
 restrict-wrap-both	FILE	laws/law_restrict_wrap_both.smt2	mined (certificate only; not in Lower)

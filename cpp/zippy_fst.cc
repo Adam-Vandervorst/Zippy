@@ -17,6 +17,7 @@
 #include <pthread.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -422,6 +423,22 @@ S Store::range(S a, int lo, int hi) {
   return slice(a, uint64_t(from), uint64_t(until));
 }
 
+S Store::take(S a, uint64_t from, uint64_t until) {
+  if (a == kEmpty) return kEmpty;
+  tick();
+  until = std::min(until, count(a));
+  if (until <= from) return kEmpty;
+  return slice(a, from, until);
+}
+
+S Store::heads(S a) {
+  if (a == kEmpty || narcs(a) == 0) return kEmpty;
+  const Arc* x = arcs(a);
+  Buf out;
+  for (size_t i = 0, n = narcs(a); i < n; ++i) out.push_back({x[i].ilabel, eps_});
+  return make(false, out.data(), out.size());
+}
+
 // ---- OpenFst's algorithms: the second implementation ---------------------------------------------
 
 struct Lib::Impl {
@@ -570,51 +587,6 @@ S Acc::done() {
 
 // ---- one evaluation ------------------------------------------------------------------------------
 
-// The table of tabled Iteration bodies and routine calls: keys of any length stored back to back in
-// one arena, open addressing over (hash, offset, length) — no allocation per entry.
-struct Rt::Table {
-  struct Slot { uint64_t h; uint32_t off, len; S r; };
-  std::vector<int32_t> arena;
-  std::vector<Slot> slots = std::vector<Slot>(1 << 10, Slot{0, 0, 0, kEmpty});
-  size_t used = 0;
-
-  static uint64_t hash(const Key& k) {
-    uint64_t h = 0x9e3779b97f4a7c15ULL ^ k.size();
-    for (uint32_t i = 0; i < k.size(); ++i) h = mix(h ^ uint32_t(k[i])) + i;
-    return h | 1;                                        // 0 marks a free slot
-  }
-  void place(const Slot& e) {
-    size_t mask = slots.size() - 1;
-    size_t i = e.h & mask;
-    while (slots[i].h != 0) i = (i + 1) & mask;
-    slots[i] = e;
-  }
-  bool find(const Key& k, uint64_t h, S& out) const {
-    size_t mask = slots.size() - 1;
-    for (size_t i = h & mask; slots[i].h != 0; i = (i + 1) & mask) {
-      const Slot& e = slots[i];
-      if (e.h == h && e.len == k.size() && std::equal(k.begin(), k.end(), arena.begin() + e.off)) { out = e.r; return true; }
-    }
-    return false;
-  }
-  void put(const Key& k, uint64_t h, S r) {
-    Slot e{h, uint32_t(arena.size()), uint32_t(k.size()), r};
-    arena.insert(arena.end(), k.begin(), k.end());
-    if (2 * (++used) > slots.size()) {
-      std::vector<Slot> old(slots.size() * 2, Slot{0, 0, 0, kEmpty});
-      old.swap(slots);
-      for (const Slot& o : old) if (o.h != 0) place(o);
-    }
-    place(e);
-  }
-};
-
-Rt::Rt() : table(new Table) {}
-Rt::~Rt() { delete table; }
-
-bool Rt::look(const Key& k, S& out) { return cfg.memo && table->find(k, Table::hash(k), out); }
-void Rt::keep(const Key& k, S r) { if (cfg.memo) table->put(k, Table::hash(k), r); }
-
 Frame::Frame(Rt& r) : rt(r) {
   if (++rt.depth > cfg.max_depth) { --rt.depth; throw Error{"stack", "routine call depth"}; }
   rt.tick();
@@ -626,20 +598,20 @@ S no_routine(const char* name) { throw Error{"routine", std::string("routine ") 
 
 // ---- the batch runner ----------------------------------------------------------------------------
 //
-// `<binary> <data> [--crosscheck] [--lib] [--no-memo] [--millis N] [--steps N] [--states N] [--depth N]
+// `<binary> <data> [--crosscheck] [--lib] [--millis N] [--steps N] [--states N] [--depth N]
 //                  [--after ID] [--counts]`
 //
 // The data file is a sequence of cases:
 //   C <id> <program> <reps>
-//   K <n> <labels…>          one per path constant, in order
-//   L <m>                    one per literal space, followed by m lines `<n> <labels…>` in canonical order
 //   R <n> <labels…>          one per free path ref of main
 //   M <m>                    one per free space mention of main, followed by m path lines
 //   E
 // For each case the runner prints `S <id>` (flushed) before evaluating, then either
-//   C <id> ok <paths> <best ns> <first ns> <states>   followed by the paths, one per line (unless --counts)
+//   C <id> ok <paths> <best ns> <first ns> <states> <mean ns> <sd ns> <inputs ns>
+//                            followed by the paths, one per line (unless --counts)
 //   C <id> err <kind> <message>
-// Each repetition evaluates in a fresh store; inputs are built before the clock starts.
+// (constants and literals are in the code).  Each repetition evaluates in a fresh store; inputs and the
+// program's literals are built before the clock starts; `<inputs ns>` is the least time that took.
 
 namespace {
 
@@ -676,8 +648,8 @@ struct Reader {
 
 struct CaseIn {
   int64_t id = 0, prog = 0, reps = 1;
-  std::vector<Path> consts, refs;
-  std::vector<std::vector<Path>> lits, mens;
+  std::vector<Path> refs;
+  std::vector<std::vector<Path>> mens;
 };
 
 struct Args {
@@ -698,7 +670,6 @@ void* run_all(void* vp) {
     auto val = [&]() -> int64_t { return std::atoll(a.argv[++i]); };
     if (o == "--crosscheck") cfg.crosscheck = true;
     else if (o == "--lib") cfg.lib = true;
-    else if (o == "--no-memo") cfg.memo = false;
     else if (o == "--millis") cfg.millis = val();
     else if (o == "--steps") cfg.steps = val();
     else if (o == "--states") cfg.max_states = val();
@@ -726,9 +697,7 @@ void* run_all(void* vp) {
       if (r.tag() != 'C') throw Error{"input", "case expected"};
       c.id = r.num(); c.prog = r.num(); c.reps = std::max<int64_t>(1, r.num());
       for (char t; (t = r.tag()) != 'E';) {
-        if (t == 'K') c.consts.push_back(r.path());
-        else if (t == 'R') c.refs.push_back(r.path());
-        else if (t == 'L') c.lits.push_back(r.paths());
+        if (t == 'R') c.refs.push_back(r.path());
         else if (t == 'M') c.mens.push_back(r.paths());
         else throw Error{"input", std::string("unknown tag ") + t};
       }
@@ -743,28 +712,34 @@ void* run_all(void* vp) {
     try {
       if (c.prog < 0 || c.prog >= a.n) throw Error{"input", "no such program"};
       const Program& pg = a.programs[c.prog];
-      if (int(c.consts.size()) != pg.nconsts || int(c.lits.size()) != pg.nlits ||
-          int(c.refs.size()) != pg.nrefs || int(c.mens.size()) != pg.nmens)
+      if (int(c.refs.size()) != pg.nrefs || int(c.mens.size()) != pg.nmens)
         throw Error{"input", "inputs do not match the program"};
       int64_t best = INT64_MAX, first = 0;
+      double sum = 0, sum2 = 0;
+      int64_t inputs = INT64_MAX;
       std::unique_ptr<Rt> rt;
       S res = kEmpty;
       for (int64_t rep = 0; rep < c.reps; ++rep) {
         rt = std::make_unique<Rt>();
-        rt->consts = c.consts;
+        int64_t ti = now_ns();
         rt->refs = c.refs;
-        for (auto& ps : c.lits) rt->lits.push_back(rt->st.build(ps, 0, ps.size(), 0));
+        pg.init(*rt);
         for (auto& ps : c.mens) rt->mens.push_back(rt->st.build(ps, 0, ps.size(), 0));
         int64_t t0 = now_ns();
+        inputs = std::min(inputs, t0 - ti);
         rt->st.start(t0 + cfg.millis * 1'000'000);
         res = pg.run(*rt);
         int64_t dt = now_ns() - t0;
         if (rep == 0) first = dt;
         best = std::min(best, dt);
+        sum += double(dt);
+        sum2 += double(dt) * double(dt);
       }
+      double mean = sum / double(c.reps), sd = std::sqrt(std::max(0.0, sum2 / double(c.reps) - mean * mean));
       uint64_t n = rt->st.count(res);
       out += "C " + std::to_string(c.id) + " ok " + std::to_string(n) + " " + std::to_string(best) + " " +
-             std::to_string(first) + " " + std::to_string(rt->st.size()) + "\n";
+             std::to_string(first) + " " + std::to_string(rt->st.size()) + " " + std::to_string(int64_t(mean)) + " " +
+             std::to_string(int64_t(sd)) + " " + std::to_string(inputs) + "\n";
       if (!counts) {
         rt->st.paths(res, [&](const Path& p) {
           out += std::to_string(p.size());

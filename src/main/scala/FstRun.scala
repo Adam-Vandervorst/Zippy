@@ -14,7 +14,7 @@ import scala.concurrent.duration.Duration
  *  (FstBackend.scala, `--backend fst`, the default) or the PathMap one (PathMapBackend.scala,
  *  `--backend pm`, which runs the targets whose alphabet fits in a byte).  Each case
  *  runs as thirteen TARGETS: Zippy_symbols directly, and the twelve translations of WordsOracle's
- *  matrix — Fibonacci bits (recursive and unrolled), NUL-terminated and interned bytes, and the
+ *  matrix — Fibonacci bits (recursive and unrolled), NUL-terminated, interned and length-prefixed bytes, and the
  *  onward bits->bytes, bits->symbols, bytes->bits and bytes->symbols translations — each compared
  *  with `eval`'s own value, encoded.  So every dialect is exercised on every program the suite runs.
  *
@@ -22,14 +22,18 @@ import scala.concurrent.duration.Duration
  *  into batches of distinct programs, compile every batch, run every binary, decode and compare.
  *
  *  Options:
- *    --backend fst|pm  the back-end (fst)
+ *    --backend fst|pm|plan  the back-end (fst); `plan` interprets each job's Plan with `execT` instead
+ *    --seconds N       with `plan`, how long a job may run (600)
  *    --targets a,b,…   a subset of the targets (default: all)
  *    --suites REGEX    only cases recorded by matching suites
  *    --executors REGEX only cases recorded by matching executors (`eval`, `evalI`, `execZ`)
  *    --every N         only every N-th of those cases (a sample)
+ *    --lenprefix-max N the `lenprefix` target's bound on a spelling, in bytes (255; the least the
+ *                      case's symbols need, up to N); --lenprefix-spelling text|integer (text)
+ *    --from N          skip the first N of them (to resume a run; cases keep their numbers)
  *    --chunk N         cases per chunk (20000)          --batch N   programs per binary (250)
  *    --jobs N          parallel compilers/runners (cores - 2)
- *    --reps N          evaluations per job, best time reported (1)
+ *    --reps N          evaluations per job; best, mean and standard deviation reported (1)
  *    --jvm N           also time `eval` and `evalI` on each case, best of N (0: off)
  *    --runner ARGS     options passed to every runner (e.g. "--crosscheck", "--lib", "--millis 60000")
  *    --opt FLAG        the optimization level of the generated code (-O2; `-On` is rustc's opt-level n)
@@ -43,7 +47,7 @@ object FstRun:
   import FstBackend.*
 
   val allTargets: Vector[String] = Vector(
-    "symbols", "fibonacci", "fibonacci-unrolled", "cstring", "cstring-unrolled", "interned4", "interned1",
+    "symbols", "fibonacci", "fibonacci-unrolled", "cstring", "cstring-unrolled", "interned4", "lenprefix",
     "bits->bytes(fibonacci)", "bits->symbols(fibonacci)", "bytes->symbols(bits->bytes(fibonacci))",
     "bytes->bits(cstring)", "bytes->symbols(cstring)", "bytes->bits(interned4)")
 
@@ -56,14 +60,48 @@ object FstRun:
                                FstBackend.Cpp, () => FstBackend.Runtime.locate())
     val pm: Backend = Backend("pm", [W] => (p: WProgram[W], e: WEnv[W], l: Labels[W]) => PathMapBackend.transpile(p, e, l),
                               PathMapBackend.Rust, () => PathMapBackend.Runtime.locate())
+    /** no compiler: each job's [[Plan]] interpreted by `execT` ([[interpret]]), which validates the
+     *  front end the compiled back-ends share */
+    val plan: Backend = Backend("plan", [W] => (p: WProgram[W], e: WEnv[W], l: Labels[W]) =>
+                                  Transpiled[W]("", Vector.empty, Vector.empty, _ => Array.empty, ""),
+                                FstBackend.Cpp, () => Right(null))
     def named(s: String): Backend = s match
       case "fst" | "cpp" => fst
       case "pm" | "rust" | "pathmap" => pm
-      case other => throw IllegalArgumentException(s"no back-end $other (fst, pm)")
+      case "plan" | "execT" => plan
+      case other => throw IllegalArgumentException(s"no back-end $other (fst, pm, plan)")
+
+  /** a job evaluated by `execT` on its plan, within `seconds` (a run past them is abandoned, `budget`) */
+  def interpret(j: Planned[?], seconds: Long): Outcome =
+    val result = new java.util.concurrent.atomic.AtomicReference[Outcome](null)
+    val t = new Thread(null, () => result.set(
+      try
+        val (sp, se, label) = FstBackend.asSymbols(j.program.asInstanceOf[WProgram[Any]], j.job.env.asInstanceOf[WEnv[Any]],
+                                                   j.job.labels.asInstanceOf[Labels[Any]])
+        val plan = FstBackend.plan(sp)
+        val t0 = System.nanoTime
+        val v = Plan.run(plan, se)
+        val ns = System.nanoTime - t0
+        val ps = v.paths.toArray.map(_.items.iterator.map(label).toArray)
+        java.util.Arrays.sort(ps, (a: Array[Int], b: Array[Int]) => java.util.Arrays.compare(a, b))
+        Outcome.Value(ps.toVector, ns, ns, 0, ns.toDouble, 0)
+      catch
+        case u: Unsupported => Outcome.Failed("compile-unsupported", u.getMessage)
+        case _: StackOverflowError => Outcome.Failed("stack", "")
+        case e: Throwable => Outcome.Failed(e.getClass.getSimpleName, String.valueOf(e.getMessage).take(200))
+    ), "execT", 1L << 30)
+    t.setDaemon(true)
+    t.start()
+    t.join(seconds * 1000)
+    Option(result.get).getOrElse(Outcome.Failed("budget", s"over $seconds s"))
 
   /** one job with what it must produce, and the program (in the target's dialect) it was transpiled from */
   final case class Planned[W](suite: String, executor: String, target: String, job: Job[W], want: Set[W], evalNanos: Long, caseNo: Long,
                               program: WProgram[W])
+
+  /** whether the generic pass runs on a case's symbol-level program before the translations
+   *  (`-Dzippy.translate.simplify=false` turns it off, for an A/B) */
+  val simplifyFirst: Boolean = sys.props.get("zippy.translate.simplify").forall(_ != "false")
 
   /** the jobs of one case, or the verdicts of the targets that could not be built */
   def plan(c: WordsOracle.Case, caseNo: Long, targets: Set[String], reps: Int, nextId: () => Long,
@@ -74,6 +112,8 @@ object FstRun:
       try Some(body)
       catch
         case u: Unsupported => refused += target -> "unsupported"; None
+        case _: Translate.Unordered => refused += target -> "translate-unordered"; None
+        case _: NoCodeword => refused += target -> "translate-no-codeword"; None
         case e: NoSuchElementException if e.getMessage != null && e.getMessage.contains("symbol table") => refused += target -> "translate-out-of-table"; None
         case _: StackOverflowError => refused += target -> "translate-stack"; None
         case t: Throwable => refused += target -> s"translate-error-${t.getClass.getSimpleName}"; None
@@ -86,9 +126,12 @@ object FstRun:
     def via[A, B](target: String, t: Translate[A, B], p: WProgram[A], e: WEnv[A], want: Set[A]): Option[(WProgram[B], WEnv[B], Set[B])] =
       attempt(target)((t.program(p), t.env(e), want.map(t.code.encode)))
 
-    val p = c.program; val e = c.env; val out = c.out
-    add("symbols", p, e, out, Labels.symbolsFor(p, e))
-    val table = SymbolTable.collect(p, e)
+    val p0 = c.program; val e = c.env; val out = c.out
+    add("symbols", p0, e, out, Labels.symbolsFor(p0, e))
+    val table = SymbolTable.collect(p0, e)
+    // the generic pass at the symbol level, before the translations lower a symbol to several bytes or
+    // bits (Plan.simplifyProgram): there a head is one item, and a consumer drops one
+    val p = if simplifyFirst then (try Plan.simplifyProgram(p0) catch case _: Exception | _: StackOverflowError => p0) else p0
     val fib = FibonacciCode(table)
     val needBits = Set("fibonacci", "bits->bytes(fibonacci)", "bits->symbols(fibonacci)", "bytes->symbols(bits->bytes(fibonacci))").exists(targets)
     val bits = if needBits then via("fibonacci", Translate(fib), p, e, out) else None
@@ -103,8 +146,8 @@ object FstRun:
     val needI4 = Set("interned4", "bytes->bits(interned4)").exists(targets)
     val ids = if needI4 then via("interned4", Translate(InternedBytesCode(table)), p, e, out) else None
     ids.foreach((ip, ie, iw) => add("interned4", ip, ie, iw, Labels.bytes))
-    if targets("interned1") && table.size <= 256 then
-      via("interned1", Translate(InternedBytesCode(table, 1)), p, e, out).foreach((ip, ie, iw) => add("interned1", ip, ie, iw, Labels.bytes))
+    if targets("lenprefix") then
+      via("lenprefix", Translate(LengthPrefixCode.configured(table)), p, e, out).foreach((lp, le, lw) => add("lenprefix", lp, le, lw, Labels.bytes))
     for (bp, be, bw) <- bits do
       if Set("bits->bytes(fibonacci)", "bytes->symbols(bits->bytes(fibonacci))").exists(targets) then
         for (yp, ye, yw) <- via("bits->bytes(fibonacci)", Translate.bitsToBytes, bp, be, bw) do
@@ -157,8 +200,11 @@ object FstRun:
     val opt = opts.getOrElse("--opt", "-O2")
     val runnerOpts = opts.get("--runner").map(_.split(' ').filter(_.nonEmpty).toSeq).getOrElse(Nil)
     val backend = Backend.named(opts.getOrElse("--backend", "fst"))
+    opts.get("--lenprefix-max").foreach(n => System.setProperty("zippy.lenprefix.maxBytes", n))
+    opts.get("--lenprefix-spelling").foreach(sp => System.setProperty("zippy.lenprefix.spelling", sp))
     val tag = s"[${backend.name}]"
     val rt = backend.locate().fold(m => { System.err.println(m); sys.exit(2) }, identity)
+    val interpretSeconds = opts.get("--seconds").map(_.toLong).getOrElse(600L)
     work.mkdirs()
 
     val pool = Executors.newFixedThreadPool(parallel)
@@ -167,7 +213,7 @@ object FstRun:
     val ids = AtomicLong(0)
     val failures = mutable.Map.empty[String, Int]
     val results = PrintWriter(File(work, "results.tsv"), "UTF-8")
-    results.println("case\tsuite\texecutor\ttarget\tverdict\tpaths\tcaptured_ns\tcpp_first_ns\tcpp_best_ns\tstates\tjvm_eval_ns\tjvm_evalI_ns\tjvm_execZ_ns")
+    results.println("case\tsuite\texecutor\ttarget\tverdict\tpaths\tcaptured_ns\tcpp_first_ns\tcpp_best_ns\tstates\tjvm_eval_ns\tjvm_evalI_ns\tjvm_execZ_ns\tcpp_mean_ns\tcpp_sd_ns\tinputs_ns")
     val batchLog = PrintWriter(File(work, "batches.tsv"), "UTF-8")
     batchLog.println("batch\tprograms\tjobs\tcode_bytes\tcompile_s\trun_s")
     val t0 = System.nanoTime
@@ -176,10 +222,13 @@ object FstRun:
 
     val files = Option(captureDir.listFiles).getOrElse(Array.empty[File]).filter(_.getName.matches("cases-.*\\.bin")).sortBy(_.getName)
     val every = opts.get("--every").map(_.toLong).getOrElse(1L)
+    // resume a run: skip the first N cases (numbered as before)
+    val from = opts.get("--from").map(_.toLong).getOrElse(0L)
+    caseNo = from
     val executors = opts.get("--executors").map(_.r)
     val cases = files.iterator.flatMap(WordsOracle.readCases).filter(c => suites.forall(_.findFirstIn(c.suite).isDefined))
       .filter(c => executors.forall(_.matches(Option(c.executor).getOrElse("eval"))))
-      .zipWithIndex.collect { case (c, i) if i % every == 0 => c }
+      .zipWithIndex.collect { case (c, i) if i % every == 0 => c }.drop(from.toInt)
     try for group <- cases.grouped(chunk) do
       val base = caseNo
       caseNo += group.size
@@ -215,9 +264,9 @@ object FstRun:
         Future {
           b.write()
           val c0 = System.nanoTime
-          val compiled = b.compile(rt, opt)
+          val compiled = if backend == Backend.plan then None else b.compile(rt, opt)
           val c1 = System.nanoTime
-          val got: Map[Long, Outcome] = compiled match
+          val got: Map[Long, Outcome] = if backend == Backend.plan then { b.dat.delete(); b.src.delete(); js.map(j => j.job.id -> interpret(j, interpretSeconds)).toMap } else compiled match
             case Some(err) =>
               val w = PrintWriter(File(work, s"${b.name}.compile.txt"), "UTF-8"); try w.print(err) finally w.close()
               val kind = if err.startsWith("compilation timed out") then "compile-timeout" else "compile-error"
@@ -237,11 +286,13 @@ object FstRun:
             if verdict == "FAIL" || verdict.startsWith("error-") || verdict.startsWith("compile-") || verdict == "crash" || verdict == "missing" then
               val n = failures.synchronized { val k = failures.getOrElse(j.target, 0) + 1; failures(j.target) = k; k }
               if n <= 20 then writeFailure(work, j, o)
-            val (paths, first, best, states) = o match
-              case Some(Outcome.Value(ps, bn, f, st)) => (ps.size.toString, f.toString, bn.toString, st.toString)
-              case _ => ("", "", "", "")
+            val (paths, first, best, states, mean, sd, inputs) = o match
+              case Some(v: Outcome.Value) =>
+                (v.paths.size.toString, v.firstNanos.toString, v.bestNanos.toString, v.work.toString, f"${v.meanNanos}%.0f", f"${v.sdNanos}%.0f",
+                 v.inputsNanos.toString)
+              case _ => ("", "", "", "", "", "", "")
             val (je, ji, jz) = jvmTimes.get(j.caseNo).map((a, b, z) => (a.toString, b.toString, z.toString)).getOrElse(("", "", ""))
-            s"${j.caseNo}\t${j.suite}\t${j.executor}\t${j.target}\t$verdict\t$paths\t${j.evalNanos}\t$first\t$best\t$states\t$je\t$ji\t$jz"
+            s"${j.caseNo}\t${j.suite}\t${j.executor}\t${j.target}\t$verdict\t$paths\t${j.evalNanos}\t$first\t$best\t$states\t$je\t$ji\t$jz\t$mean\t$sd\t$inputs"
           }
           results.synchronized {
             lines.foreach(results.println)
@@ -280,7 +331,7 @@ object FstRun:
       w.println(s"suite\t${j.suite}\ntarget\t${j.target}\ncase\t${j.caseNo}")
       w.println(s"outcome\t${o.map {
         case Outcome.Failed(k, m) => s"$k: $m"
-        case Outcome.Value(ps, _, _, _) => s"${ps.size} paths"
+        case v: Outcome.Value => s"${v.paths.size} paths"
       }.getOrElse("none")}")
       o match
         case Some(v: Outcome.Value) =>
@@ -290,7 +341,6 @@ object FstRun:
           def few(s: Set[Any]) = s.take(30).map(_.toString).toVector.sorted.mkString("{", ", ", if s.size > 30 then s", … ${s.size}}" else "}")
           w.println(s"missing\t${few(want -- got)}\nextra\t${few(got -- want)}")
         case _ => ()
-      w.println(s"consts\t${j.job.t.consts.map(_.show).mkString(" ")}")
       w.println(s"refs\t${j.job.t.refs.map(_.s).mkString(" ")}\nmentions\t${j.job.t.mentions.map(_.s).mkString(" ")}")
       w.println("graph")
       w.println(j.job.t.graph)

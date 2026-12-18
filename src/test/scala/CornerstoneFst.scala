@@ -228,29 +228,31 @@ object CornerstoneFst:
       val header = new StringBuilder
       header ++= s"// cornerstone $name: ${about(name)}\n"
       header ++= s"// target ${j.target} ($dialect dialect), compiled from the optimized graph in $sl.graph; program key ${t.key}\n"
-      header ++= s"// inputs, bound by position from $sl.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):\n"
-      for (w, i) <- t.consts.zipWithIndex do header ++= s"//   K[$i] = \"${w.show}\"\n"
-      for (v, i) <- t.lits.zipWithIndex do header ++= s"//   L[$i] = a literal, ${few(v.paths.size)}\n"
+      header ++= s"// constants and literals are in the code; inputs, bound by position from $sl.dat " +
+        s"(`C <id> <program> <repetitions>`, then R/M lines, `E`):\n"
       for (r, i) <- t.refs.zipWithIndex do header ++= s"//   R[$i] = P\"${r.s}\"\n"
       for (m, i) <- t.mentions.zipWithIndex do header ++= s"//   M[$i] = S\"${m.s}\", ${few(env.spaces(m).size)}\n"
       header ++= s"// value: ${j.want.size} paths\n"
       if rust then
         header ++= s"// build: rustc --edition 2024 -C opt-level=2 -C target-cpu=native --extern zippy_pm=$$ZIPPY_PM/libzippy_pm.rlib " +
           s"-L dependency=$$ZIPPY_PM/deps $sl.rs -o $sl\n"
-        header ++= s"// run:   ./$sl $sl.dat [--no-memo | --counts | --check]\n\n"
+        header ++= s"// run:   ./$sl $sl.dat [--counts | --check]\n\n"
       else
         header ++= s"// build: c++ -std=c++17 -O2 -I<repo>/cpp $sl.cc -L$$ZIPPY_FST -lzippy_fst -Wl,-rpath,$$ZIPPY_FST -o $sl\n"
-        header ++= s"// run:   ./$sl $sl.dat [--crosscheck | --lib | --no-memo | --counts]\n\n"
+        header ++= s"// run:   ./$sl $sl.dat [--crosscheck | --lib | --counts]\n\n"
       val src = Files.readString(b.src.toPath)
       write(b.src, header.toString + src)
       write(File(dir, s"$sl.graph"), s"# cornerstone $name, target ${j.target}: the optimized operation graph of each compiled routine\n${t.graph}")
       val code = t.code
       def count(re: String) = re.r.findAllMatchIn(code).size
-      val (fns, loops, mats) =
-        if rust then (count("(?m)^fn r\\d+s?\\("), count("for \\(|loop \\{"), count("(?m)^ *let s\\d+ = "))
-        else (count("(?m)^static zf::S r\\d+s?\\(.*\\{$"), count("for \\("), count("zf::mat\\(|\\.done\\(\\)|st\\.(unwrap|range)\\("))
+      val (fns, loops, mats, consts, lits) =
+        if rust then (count("(?m)^fn r\\d+\\("), count("for h\\d+ in |loop \\{|while !"), count("(?m)^ *let (mut )?s\\d+ = "),
+                      "b\"[^\"]*\"".r.findAllIn(code.linesIterator.filterNot(_.startsWith("static L")).mkString("\n")).toSet.size,
+                      count("(?m)^static L\\d+:"))
+        else (count("(?m)^static zf::S r\\d+\\(.*\\{$"), count("for \\(|while \\("), count("zf::mat\\(|\\.done\\(\\)|st\\.(unwrap|range|take|heads)\\("),
+              count("(?m)^static const zf::Path K\\d+"), count("(?m)^static zf::S L\\d+"))
       Seq(name, j.target, dialect, sl, code.linesIterator.size, code.length, fns, loops, mats,
-          t.graph.linesIterator.count(l => !l.startsWith("==")), t.consts.size, t.lits.size, t.mentions.size, j.want.size, t.key).mkString("\t")
+          t.graph.linesIterator.count(l => !l.startsWith("==")), consts, lits, t.mentions.size, j.want.size, t.key).mkString("\t")
     }
     rows ++ refused.map((t, v) => s"$name\t$t\t\t\t\t\t\t\t\t\t\t\t\trefused: $v")
 

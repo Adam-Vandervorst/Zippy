@@ -760,7 +760,8 @@ object SC:
     "raffination-push" -> Lower.RaffinationPush,
     "raff-restrict-algebra" -> Lower.RaffRestrictAlgebra,
     "restrict-raff-wrap-both" -> Lower.RestrictRaffWrapBoth,
-    "iter-setop-merge" -> Lower.IterSetOpMerge)
+    "iter-setop-merge" -> Lower.IterSetOpMerge,
+    "tailsu-consume" -> Lower.TailsUnion_Consume, "unwrap-consume" -> Lower.Unwrap_Consume)
   val simplifyRules: List[Space => Space] = sourceLaws.map(_._2)
   /** THE GROUND LAWS: the two that EVALUATE a closed subterm (`Lower.ConstantOps` tries `eval` on every
    *  node, `Lower.LiteralSpaceOps` evaluates literal-operand algebra).  proofs/laws/REGISTRY.tsv files

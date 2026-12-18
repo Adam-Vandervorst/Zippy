@@ -1,544 +1,252 @@
 // cornerstone scc: strongly connected components by forward-backward reachability: split the nodes around a pivot and recurse on the three rest sets
-// target interned4 (bytes dialect), compiled from the optimized graph in 06-interned4.graph; program key ec2c4d4746b8aec226e7
-// inputs, bound by position from 06-interned4.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):
-//   K[0] = "00.00.00.04"
+// target interned4 (bytes dialect), compiled from the optimized graph in 06-interned4.graph; program key 10bb9a8e9a5da44e2550
+// constants and literals are in the code; inputs, bound by position from 06-interned4.dat (`C <id> <program> <repetitions>`, then R/M lines, `E`):
 //   M[0] = S"g", 12 paths
 // value: 6 paths
 // build: rustc --edition 2024 -C opt-level=2 -C target-cpu=native --extern zippy_pm=$ZIPPY_PM/libzippy_pm.rlib -L dependency=$ZIPPY_PM/deps 06-interned4.rs -o 06-interned4
-// run:   ./06-interned4 06-interned4.dat [--no-memo | --counts | --check]
+// run:   ./06-interned4 06-interned4.dat [--counts | --check]
 
 use zippy_pm as zp;
 
 mod p0 {
 use zippy_pm as zp;
+use zippy_pm::prelude::*;
 
-fn r0(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
-    let mut k142 = rt.key(1);
-    k142.space(rt, b0);
-    k142.space(rt, b1);
-    k142.space(rt, b2);
-    if let Some(v) = rt.look(&k142) {
-        return v;
-    }
+// inputs: 0 paths, 1 spaces
+fn r0(rt: &mut zp::Rt, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
     rt.enter();
-    let s145 = zp::range(b2, 1, 2);
-    let hs151 = rt.token(b0);
-    let hs152 = rt.token(b2);
-    let hs153 = rt.token(b1);
-    let s144 = {
-      let mut acc148 = zp::Acc::new();
-      for (h146, t147) in zp::groups(&s145) {
-        rt.tick();
-        let mut k150 = rt.key(0x46d5a092845e2532);
-        k150.byte(h146);
-        k150.space(rt, &t147);
-        k150.hash(hs151);
-        k150.hash(hs152);
-        k150.hash(hs153);
-        let r149 = match rt.look(&k150) {
-          Some(v) => v,
-          None => {
-            let hp155 = [h146];
-            let mut k197 = rt.key(0xbede82af1c725420);
-            let hs198 = rt.token(&t147);
-            k197.hash(hs198);
-            k197.path(&hp155);
-            k197.hash(hs151);
-            k197.hash(hs152);
-            k197.hash(hs153);
-            let s154 = match rt.look(&k197) {
-              Some(v) => v,
-              None => {
-                let v = {
-                  let mut acc158 = zp::Acc::new();
-                  for (h156, t157) in zp::groups(&t147) {
+    let s48 = zp::take(b2, 0, 1);
+    let mut s46 = zp::Space::new();
+    {
+      let mut wz47 = s46.write_zipper();
+      {
+        let mut rz49 = s48.read_zipper();
+        for h50 in (rz49.child_mask()).iter() {
+          rt.tick();
+          rz49.descend_to_byte(h50);
+          let hp54 = [h50];
+          for h51 in (rz49.child_mask()).iter() {
+            rt.tick();
+            rz49.descend_to_byte(h51);
+            let hp55 = [h51];
+            for h52 in (rz49.child_mask()).iter() {
+              rt.tick();
+              rz49.descend_to_byte(h52);
+              let hp56 = [h52];
+              for h53 in (rz49.child_mask()).iter() {
+                rt.tick();
+                let hp57 = [h53];
+                let p58 = [h50, h51, h52, h53];
+                wz47.descend_to(&p58);
+                let s60 = zp::single(&p58);
+                let s59 = {
+                  let mut cur61 = s60.clone();
+                  let mut delta62 = cur61.clone();
+                  loop {
                     rt.tick();
-                    let mut k160 = rt.key(0x41217d50e38dabdf);
-                    k160.byte(h156);
-                    k160.space(rt, &t157);
-                    k160.path(&hp155);
-                    k160.hash(hs151);
-                    k160.hash(hs152);
-                    k160.hash(hs153);
-                    let r159 = match rt.look(&k160) {
-                      Some(v) => v,
-                      None => {
-                        let hp162 = [h156];
-                        let p163 = zp::cat_path(&hp155, &hp162);
-                        let mut k195 = rt.key(0x6c87870cd9db6c88);
-                        let hs196 = rt.token(&t157);
-                        k195.hash(hs196);
-                        k195.path(&p163);
-                        k195.hash(hs151);
-                        k195.hash(hs152);
-                        k195.hash(hs153);
-                        let s161 = match rt.look(&k195) {
-                          Some(v) => v,
-                          None => {
-                            let v = {
-                              let mut acc166 = zp::Acc::new();
-                              for (h164, t165) in zp::groups(&t157) {
-                                rt.tick();
-                                let mut k168 = rt.key(0x937878f326249377);
-                                k168.byte(h164);
-                                k168.space(rt, &t165);
-                                k168.path(&p163);
-                                k168.hash(hs151);
-                                k168.hash(hs152);
-                                k168.hash(hs153);
-                                let r167 = match rt.look(&k168) {
-                                  Some(v) => v,
-                                  None => {
-                                    let hp170 = [h164];
-                                    let p171 = zp::cat_path(&p163, &hp170);
-                                    let mut k193 = rt.key(0x845341e65b5d5040);
-                                    let hs194 = rt.token(&t165);
-                                    k193.hash(hs194);
-                                    k193.path(&p171);
-                                    k193.hash(hs151);
-                                    k193.hash(hs152);
-                                    k193.hash(hs153);
-                                    let s169 = match rt.look(&k193) {
-                                      Some(v) => v,
-                                      None => {
-                                        let v = {
-                                          let mut acc174 = zp::Acc::new();
-                                          for (h172, t173) in zp::groups(&t165) {
-                                            rt.tick();
-                                            let mut k176 = rt.key(0x7bacbe19a4a2afbf);
-                                            k176.byte(h172);
-                                            k176.space(rt, &t173);
-                                            k176.path(&p171);
-                                            k176.hash(hs151);
-                                            k176.hash(hs152);
-                                            k176.hash(hs153);
-                                            let r175 = match rt.look(&k176) {
-                                              Some(v) => v,
-                                              None => {
-                                                let hp177 = [h172];
-                                                let p178 = zp::cat_path(&p171, &hp177);
-                                                let s179 = zp::single(&p178);
-                                                let s180 = r1(rt, i, b0, b2, &s179);
-                                                let s181 = r1(rt, i, b1, b2, &s179);
-                                                let s182 = zp::inter(&s180, &s181);
-                                                let s183 = zp::sub(&s182, &s179);
-                                                let s184 = zp::wrap(&s183, &p178);
-                                                let s185 = zp::sub(&s180, &s181);
-                                                let s186 = r0(rt, i, b0, b1, &s185);
-                                                let s187 = zp::sub(&s181, &s180);
-                                                let s188 = r0(rt, i, b0, b1, &s187);
-                                                let s189 = zp::sub(b2, &s180);
-                                                let s190 = zp::sub(&s189, &s181);
-                                                let s191 = r0(rt, i, b0, b1, &s190);
-                                                let s192 = zp::union_all(&[&s184, &s186, &s188, &s191]);
-                                                let v = s192;
-                                                rt.keep(k176, &v);
-                                                v
-                                              }
-                                            };
-                                            acc174.add(r175);
-                                          }
-                                          acc174.done()
-                                        };
-                                        rt.keep(k193, &v);
-                                        v
-                                      }
-                                    };
-                                    let v = s169;
-                                    rt.keep(k168, &v);
-                                    v
-                                  }
-                                };
-                                acc166.add(r167);
-                              }
-                              acc166.done()
-                            };
-                            rt.keep(k195, &v);
-                            v
-                          }
-                        };
-                        let v = s161;
-                        rt.keep(k160, &v);
-                        v
-                      }
+                    let step63 = {
+                      let s64 = zp::inter(&delta62, b2);
+                      let s65 = zp::res(b0, &s64);
+                      let s66 = zp::tails_union(&s65);
+                      let s67 = zp::tails_union(&s66);
+                      let s68 = zp::tails_union(&s67);
+                      let s69 = zp::tails_union(&s68);
+                      let s70 = zp::inter(&s69, b2);
+                      let mut s71 = s64.clone();
+                      zp::grow(&mut s71, s70.clone());
+                      s71
                     };
-                    acc158.add(r159);
+                    delta62 = zp::sub(&step63, &cur61);
+                    if delta62.is_empty() {
+                      break;
+                    }
+                    zp::grow(&mut cur61, delta62.clone());
                   }
-                  acc158.done()
+                  cur61
                 };
-                rt.keep(k197, &v);
-                v
+                let s72 = {
+                  let mut cur73 = s60.clone();
+                  let mut delta74 = cur73.clone();
+                  loop {
+                    rt.tick();
+                    let step75 = {
+                      let s76 = zp::inter(&delta74, b2);
+                      let s77 = zp::res(b1, &s76);
+                      let s78 = zp::tails_union(&s77);
+                      let s79 = zp::tails_union(&s78);
+                      let s80 = zp::tails_union(&s79);
+                      let s81 = zp::tails_union(&s80);
+                      let s82 = zp::inter(&s81, b2);
+                      let mut s83 = s76.clone();
+                      zp::grow(&mut s83, s82.clone());
+                      s83
+                    };
+                    delta74 = zp::sub(&step75, &cur73);
+                    if delta74.is_empty() {
+                      break;
+                    }
+                    zp::grow(&mut cur73, delta74.clone());
+                  }
+                  cur73
+                };
+                let s84 = zp::inter(&s59, &s72);
+                let s85 = zp::sub(&s84, &s60);
+                wz47.join_map_into(s85);
+                wz47.ascend(4);
+                let s86 = zp::sub(&s59, &s72);
+                let s87 = r0(rt, b0, b1, &s86);
+                wz47.join_map_into(s87);
+                let s88 = zp::sub(&s72, &s59);
+                let s89 = r0(rt, b0, b1, &s88);
+                wz47.join_map_into(s89);
+                let s90 = zp::sub(b2, &s59);
+                let s91 = zp::sub(&s90, &s72);
+                let s92 = r0(rt, b0, b1, &s91);
+                wz47.join_map_into(s92);
               }
-            };
-            let v = s154;
-            rt.keep(k150, &v);
-            v
+              rz49.ascend_byte();
+            }
+            rz49.ascend_byte();
           }
-        };
-        acc148.add(r149);
-      }
-      acc148.done()
-    };
-    let res143 = s144;
-    rt.leave();
-    rt.keep(k142, &res143);
-    res143
-}
-
-fn r1(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
-    let mut k199 = rt.key(2);
-    k199.space(rt, b0);
-    k199.space(rt, b1);
-    k199.space(rt, b2);
-    if let Some(v) = rt.look(&k199) {
-        return v;
-    }
-    rt.enter();
-    let s201 = {
-      let mut cur202 = b2.clone();
-      loop {
-        rt.tick();
-        let step203 = {
-          let s204 = zp::inter(&cur202, b1);
-          let s205 = zp::inter(&cur202, b1);
-          let s206 = zp::res(b0, &s205);
-          let s207 = zp::tails_union(&s206);
-          let s208 = zp::tails_union(&s207);
-          let s209 = zp::tails_union(&s208);
-          let s210 = zp::tails_union(&s209);
-          let s211 = zp::inter(&s210, b1);
-          let s212 = zp::union(&s204, &s211);
-          s212
-        };
-        if !zp::grow(&mut cur202, step203) {
-          break;
+          rz49.ascend_byte();
         }
       }
-      cur202
-    };
-    let res200 = s201;
+    }
+    let res93 = s46;
     rt.leave();
-    rt.keep(k199, &res200);
-    res200
+    res93
 }
 
+pub fn init() {}
 pub fn run(rt: &mut zp::Rt, i: &zp::In) -> zp::Space {
-    let s1 = zp::unwrap(&i.m[0], &i.k[0]);
-    let s2 = {
-      let mut acc5 = zp::Acc::new();
-      for (h3, t4) in zp::groups(&s1) {
-        rt.tick();
-        let hp8 = [h3];
-        let mut k70 = rt.key(0x89d40ed1274818d3);
-        let hs71 = rt.token(&t4);
-        k70.hash(hs71);
-        k70.path(&hp8);
-        let s7 = match rt.look(&k70) {
-          Some(v) => v,
-          None => {
-            let v = {
-              let mut acc11 = zp::Acc::new();
-              for (h9, t10) in zp::groups(&t4) {
+    let s1 = zp::unwrap(&i.m[0], b"\x00\x00\x00\x04");
+    let mut s2 = zp::Space::new();
+    {
+      let mut wz3 = s2.write_zipper();
+      {
+        let mut rz4 = s1.read_zipper();
+        for h5 in (rz4.child_mask()).iter() {
+          rt.tick();
+          rz4.descend_to_byte(h5);
+          let hp18 = [h5];
+          for h6 in (rz4.child_mask()).iter() {
+            rt.tick();
+            rz4.descend_to_byte(h6);
+            let hp19 = [h6];
+            for h7 in (rz4.child_mask()).iter() {
+              rt.tick();
+              rz4.descend_to_byte(h7);
+              let hp20 = [h7];
+              for h8 in (rz4.child_mask()).iter() {
                 rt.tick();
-                let hp14 = [h9];
-                let p15 = zp::cat_path(&hp8, &hp14);
-                let mut k68 = rt.key(0x76d15552e4881a61);
-                let hs69 = rt.token(&t10);
-                k68.hash(hs69);
-                k68.path(&p15);
-                let s13 = match rt.look(&k68) {
-                  Some(v) => v,
-                  None => {
-                    let v = {
-                      let mut acc18 = zp::Acc::new();
-                      for (h16, t17) in zp::groups(&t10) {
+                rz4.descend_to_byte(h8);
+                let hp21 = [h8];
+                for h9 in (rz4.child_mask()).iter() {
+                  rt.tick();
+                  rz4.descend_to_byte(h9);
+                  let hp13 = [h9];
+                  for h10 in (rz4.child_mask()).iter() {
+                    rt.tick();
+                    rz4.descend_to_byte(h10);
+                    let hp14 = [h10];
+                    for h11 in (rz4.child_mask()).iter() {
+                      rt.tick();
+                      rz4.descend_to_byte(h11);
+                      let hp15 = [h11];
+                      for h12 in (rz4.child_mask()).iter() {
                         rt.tick();
-                        let hp21 = [h16];
-                        let p22 = zp::cat_path(&p15, &hp21);
-                        let mut k66 = rt.key(0xfb7ddceed760f251);
-                        let hs67 = rt.token(&t17);
-                        k66.hash(hs67);
-                        k66.path(&p22);
-                        let s20 = match rt.look(&k66) {
-                          Some(v) => v,
-                          None => {
-                            let v = {
-                              let mut acc25 = zp::Acc::new();
-                              for (h23, t24) in zp::groups(&t17) {
-                                rt.tick();
-                                let hp28 = [h23];
-                                let p29 = zp::cat_path(&p22, &hp28);
-                                let mut k64 = rt.key(0x91ffebe4d1cf3f9f);
-                                let hs65 = rt.token(&t24);
-                                k64.hash(hs65);
-                                k64.path(&p29);
-                                let s27 = match rt.look(&k64) {
-                                  Some(v) => v,
-                                  None => {
-                                    let v = {
-                                      let mut acc32 = zp::Acc::new();
-                                      for (h30, t31) in zp::groups(&t24) {
-                                        rt.tick();
-                                        let hp35 = [h30];
-                                        let mut k62 = rt.key(0xe132a2cc05e7dd15);
-                                        let hs63 = rt.token(&t31);
-                                        k62.hash(hs63);
-                                        k62.path(&hp35);
-                                        k62.path(&p29);
-                                        let s34 = match rt.look(&k62) {
-                                          Some(v) => v,
-                                          None => {
-                                            let v = {
-                                              let mut acc38 = zp::Acc::new();
-                                              for (h36, t37) in zp::groups(&t31) {
-                                                rt.tick();
-                                                let hp41 = [h36];
-                                                let p42 = zp::cat_path(&hp35, &hp41);
-                                                let mut k60 = rt.key(0x6f4321fc9951c872);
-                                                let hs61 = rt.token(&t37);
-                                                k60.hash(hs61);
-                                                k60.path(&p42);
-                                                k60.path(&p29);
-                                                let s40 = match rt.look(&k60) {
-                                                  Some(v) => v,
-                                                  None => {
-                                                    let v = {
-                                                let mut acc45 = zp::Acc::new();
-                                                for (h43, t44) in zp::groups(&t37) {
-                                                rt.tick();
-                                                let hp48 = [h43];
-                                                let p49 = zp::cat_path(&p42, &hp48);
-                                                let mut k58 = rt.key(0x081e24ab50ff1179);
-                                                let hs59 = rt.token(&t44);
-                                                k58.hash(hs59);
-                                                k58.path(&p49);
-                                                k58.path(&p29);
-                                                let s47 = match rt.look(&k58) {
-                                                  Some(v) => v,
-                                                  None => {
-                                                    let v = {
-                                                let mut acc52 = zp::Acc::new();
-                                                for (h50, t51) in zp::groups(&t44) {
-                                                rt.tick();
-                                                let hp54 = [h50];
-                                                let p55 = zp::cat_path(&p49, &hp54);
-                                                let p56 = zp::cat_path(&p55, &p29);
-                                                let s57 = zp::single(&p56);
-                                                acc52.add(s57);
-                                                }
-                                                acc52.done()
-                                                    };
-                                                    rt.keep(k58, &v);
-                                                    v
-                                                  }
-                                                };
-                                                acc45.add(s47);
-                                                }
-                                                acc45.done()
-                                                    };
-                                                    rt.keep(k60, &v);
-                                                    v
-                                                  }
-                                                };
-                                                acc38.add(s40);
-                                              }
-                                              acc38.done()
-                                            };
-                                            rt.keep(k62, &v);
-                                            v
-                                          }
-                                        };
-                                        acc32.add(s34);
-                                      }
-                                      acc32.done()
-                                    };
-                                    rt.keep(k64, &v);
-                                    v
-                                  }
-                                };
-                                acc25.add(s27);
-                              }
-                              acc25.done()
-                            };
-                            rt.keep(k66, &v);
-                            v
-                          }
-                        };
-                        acc18.add(s20);
+                        let hp16 = [h12];
+                        let p17 = [h9, h10, h11, h12];
+                        let p22 = [h9, h10, h11, h12, h5, h6, h7, h8];
+                        wz3.descend_to(&p22);
+                        wz3.set_val(());
+                        wz3.ascend(8);
                       }
-                      acc18.done()
-                    };
-                    rt.keep(k68, &v);
-                    v
+                      rz4.ascend_byte();
+                    }
+                    rz4.ascend_byte();
                   }
-                };
-                acc11.add(s13);
+                  rz4.ascend_byte();
+                }
+                rz4.ascend_byte();
               }
-              acc11.done()
-            };
-            rt.keep(k70, &v);
-            v
+              rz4.ascend_byte();
+            }
+            rz4.ascend_byte();
           }
-        };
-        acc5.add(s7);
+          rz4.ascend_byte();
+        }
       }
-      acc5.done()
-    };
-    let s72 = {
-      let mut acc75 = zp::Acc::new();
-      for (h73, t74) in zp::groups(&s1) {
-        rt.tick();
-        let hp78 = [h73];
-        let mut k104 = rt.key(0xc9703ca84b2002b3);
-        let hs105 = rt.token(&t74);
-        k104.hash(hs105);
-        k104.path(&hp78);
-        let s77 = match rt.look(&k104) {
-          Some(v) => v,
-          None => {
-            let v = {
-              let mut acc81 = zp::Acc::new();
-              for (h79, t80) in zp::groups(&t74) {
+    }
+    let mut s23 = zp::Space::new();
+    {
+      let mut wz24 = s23.write_zipper();
+      {
+        let mut rz25 = s1.read_zipper();
+        for h26 in (rz25.child_mask()).iter() {
+          rt.tick();
+          rz25.descend_to_byte(h26);
+          let hp30 = [h26];
+          for h27 in (rz25.child_mask()).iter() {
+            rt.tick();
+            rz25.descend_to_byte(h27);
+            let hp31 = [h27];
+            for h28 in (rz25.child_mask()).iter() {
+              rt.tick();
+              rz25.descend_to_byte(h28);
+              let hp32 = [h28];
+              for h29 in (rz25.child_mask()).iter() {
                 rt.tick();
-                let hp84 = [h79];
-                let p85 = zp::cat_path(&hp78, &hp84);
-                let mut k102 = rt.key(0xfd7fbea61b37def9);
-                let hs103 = rt.token(&t80);
-                k102.hash(hs103);
-                k102.path(&p85);
-                let s83 = match rt.look(&k102) {
-                  Some(v) => v,
-                  None => {
-                    let v = {
-                      let mut acc88 = zp::Acc::new();
-                      for (h86, t87) in zp::groups(&t80) {
-                        rt.tick();
-                        let hp91 = [h86];
-                        let p92 = zp::cat_path(&p85, &hp91);
-                        let mut k100 = rt.key(0x10e6290c941aaceb);
-                        let hs101 = rt.token(&t87);
-                        k100.hash(hs101);
-                        k100.path(&p92);
-                        let s90 = match rt.look(&k100) {
-                          Some(v) => v,
-                          None => {
-                            let v = {
-                              let mut acc95 = zp::Acc::new();
-                              for (h93, t94) in zp::groups(&t87) {
-                                rt.tick();
-                                let hp97 = [h93];
-                                let p98 = zp::cat_path(&p92, &hp97);
-                                let s99 = zp::single(&p98);
-                                acc95.add(s99);
-                              }
-                              acc95.done()
-                            };
-                            rt.keep(k100, &v);
-                            v
-                          }
-                        };
-                        acc88.add(s90);
-                      }
-                      acc88.done()
-                    };
-                    rt.keep(k102, &v);
-                    v
-                  }
-                };
-                acc81.add(s83);
+                let hp33 = [h29];
+                let p34 = [h26, h27, h28, h29];
+                wz24.descend_to(&p34);
+                wz24.set_val(());
+                wz24.ascend(4);
               }
-              acc81.done()
-            };
-            rt.keep(k104, &v);
-            v
+              rz25.ascend_byte();
+            }
+            rz25.ascend_byte();
           }
-        };
-        acc75.add(s77);
+          rz25.ascend_byte();
+        }
       }
-      acc75.done()
-    };
-    let s106 = {
-      let mut acc109 = zp::Acc::new();
-      for (h107, t108) in zp::groups(&s2) {
-        rt.tick();
-        let hp112 = [h107];
-        let mut k138 = rt.key(0xed5f314bd9a06796);
-        let hs139 = rt.token(&t108);
-        k138.hash(hs139);
-        k138.path(&hp112);
-        let s111 = match rt.look(&k138) {
-          Some(v) => v,
-          None => {
-            let v = {
-              let mut acc115 = zp::Acc::new();
-              for (h113, t114) in zp::groups(&t108) {
+      {
+        let mut rz35 = s2.read_zipper();
+        for h36 in (rz35.child_mask()).iter() {
+          rt.tick();
+          rz35.descend_to_byte(h36);
+          let hp40 = [h36];
+          for h37 in (rz35.child_mask()).iter() {
+            rt.tick();
+            rz35.descend_to_byte(h37);
+            let hp41 = [h37];
+            for h38 in (rz35.child_mask()).iter() {
+              rt.tick();
+              rz35.descend_to_byte(h38);
+              let hp42 = [h38];
+              for h39 in (rz35.child_mask()).iter() {
                 rt.tick();
-                let hp118 = [h113];
-                let p119 = zp::cat_path(&hp112, &hp118);
-                let mut k136 = rt.key(0x72edd79342794dd7);
-                let hs137 = rt.token(&t114);
-                k136.hash(hs137);
-                k136.path(&p119);
-                let s117 = match rt.look(&k136) {
-                  Some(v) => v,
-                  None => {
-                    let v = {
-                      let mut acc122 = zp::Acc::new();
-                      for (h120, t121) in zp::groups(&t114) {
-                        rt.tick();
-                        let hp125 = [h120];
-                        let p126 = zp::cat_path(&p119, &hp125);
-                        let mut k134 = rt.key(0x8f0ec528e870124a);
-                        let hs135 = rt.token(&t121);
-                        k134.hash(hs135);
-                        k134.path(&p126);
-                        let s124 = match rt.look(&k134) {
-                          Some(v) => v,
-                          None => {
-                            let v = {
-                              let mut acc129 = zp::Acc::new();
-                              for (h127, t128) in zp::groups(&t121) {
-                                rt.tick();
-                                let hp131 = [h127];
-                                let p132 = zp::cat_path(&p126, &hp131);
-                                let s133 = zp::single(&p132);
-                                acc129.add(s133);
-                              }
-                              acc129.done()
-                            };
-                            rt.keep(k134, &v);
-                            v
-                          }
-                        };
-                        acc122.add(s124);
-                      }
-                      acc122.done()
-                    };
-                    rt.keep(k136, &v);
-                    v
-                  }
-                };
-                acc115.add(s117);
+                let hp43 = [h39];
+                let p44 = [h36, h37, h38, h39];
+                wz24.descend_to(&p44);
+                wz24.set_val(());
+                wz24.ascend(4);
               }
-              acc115.done()
-            };
-            rt.keep(k138, &v);
-            v
+              rz35.ascend_byte();
+            }
+            rz35.ascend_byte();
           }
-        };
-        acc109.add(s111);
+          rz35.ascend_byte();
+        }
       }
-      acc109.done()
-    };
-    let s140 = zp::union(&s72, &s106);
-    let s141 = r0(rt, i, &s1, &s2, &s140);
-    s141
+    }
+    let s45 = r0(rt, &s1, &s2, &s23);
+    s45
 }
-// inputs: K 1, L 0, R 0, M 1
 }
 
 static PROGRAMS: &[zp::Program] = &[
-  zp::Program { key: "ec2c4d4746b8aec226e7", run: p0::run, consts: 1, lits: 0, refs: 0, mens: 1 },
+  zp::Program { key: "10bb9a8e9a5da44e2550", init: p0::init, run: p0::run, refs: 0, mens: 1 },
 ];
 
 fn main() {

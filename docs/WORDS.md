@@ -51,7 +51,9 @@ extended to words by concatenation. Every code here is:
 2. **Order-preserving.** The first differing codewords of two encoded words are not prefixes of each
    other, so the first differing bit or byte falls inside both. If codewords are ordered like their
    items, encoded words are therefore ordered like the source words. This is why the interned codes
-   use a **sorted, frozen** `SymbolTable` rather than the process-wide first-seen `Interner`.
+   use a **sorted, frozen** `SymbolTable` rather than the process-wide first-seen `Interner`. The one
+   code without this property is the length-prefix code (a one-byte symbol spells below a two-byte
+   one, whatever their text), so `Range` and `Fold` have no translation under it.
 3. **Decodable by a small automaton** (`Peel`). This is either a fixed `Width(n)`, or an `Automaton`
    whose states, edges and `Accept`s spell one codeword. `depthBound` is the longest codeword when
    the code is finite.
@@ -61,6 +63,7 @@ extended to words by concatenation. Every code here is:
 | symbols → bits | `FibonacciCode(table)` | the Fibonacci codeword of its interned id (ends in the first `11`) | 2 states, bound `maxBits` |
 | symbols → bytes | `CStringCode` | its text in CESU-8, then `00` | 1 state, unbounded (or bounded by a table) |
 | symbols → bytes | `InternedBytesCode(table)` | its rank as 4 big-endian bytes | `Width(4)` |
+| symbols → bytes | `LengthPrefixCode(maxBytes, spelling)` | a byte holding its spelling's length, then the spelling: its text in CESU-8, or (`Spelling.Integer`) the integer's two's-complement big-endian bytes | `LengthPrefixed(maxBytes)`: `maxBytes + 1` states, counting down |
 | bits → bytes | `BitsAsBytes` | `0 → 00`, `1 → 01` | `Width(1)` |
 | bytes → bits | `BytesAsBits` | its 8 bits, most significant first | `Width(8)` |
 | bits → symbols | `BitsAsSymbols` | `0 → "0"`, `1 → "1"` (the only symbols in the program) | `Width(1)` |
@@ -77,6 +80,12 @@ Three choices need explaining:
   U+FFFD, while UTF-16 (and therefore `PathValue` order) puts it before; the test suite pins this
   example. The `00` terminator sorts below every other byte, so a symbol sorts before its
   extensions, as required. A symbol containing U+0000 has no codeword.
+- **Length prefixes.** A length byte bounds a spelling to 255 bytes, and `maxBytes` (1–255) bounds it
+  further. It is the size of the code: the decoder has a state per number of bytes still to read, so
+  each translated `Iteration` is `maxBytes + 1` small routines. `LengthPrefixCode.bounded(table, cap)`
+  takes the least bound the table's symbols need, at most `cap`. A longer symbol has no codeword
+  (`NoCodeword`). The integer spelling is how PathMap's OEIS benchmark spells numbers
+  (`BigInt::to_signed_bytes_be`), and only canonical decimal integers have one.
 - **Frozen tables.** `SymbolTable.collect(program, inputs…)` gathers every symbol in the program's
   constants and its inputs. A symbol produced at run time by a grounded function that is not in the
   table has no interned codeword, and encoding it fails with a message naming the symbol. The
@@ -103,7 +112,7 @@ order-preserving homomorphism and are translated node for node:
 | `∪ ∩ \`, `Literal`, `Mention`, `Fixpoint` | `encode` is injective, so set operations and the stationarity test are preserved |
 | `·`, `Wrap`, `Singleton`, `Concat`, `Constant` | `encode` is a homomorphism |
 | `<|`, `\|`, `Unwrap` | prefixes are reflected (property 1); `Unwrap` drops `encode(p)`, which is a run of whole codewords |
-| `Range` | order is preserved (property 2), so the slice picks the images of the same paths |
+| `Range` | order is preserved (property 2), so the slice picks the images of the same paths; under the length-prefix code it is refused (`Translate.Unordered`) |
 | `Call`, routines | arguments are translated; generated names never collide (see below) |
 | grounded functions | conjugated with the code: `f ↦ encode ∘ f ∘ decode` |
 
@@ -118,6 +127,12 @@ codeword of target items. How they translate depends on the code's `Peel`:
   nested one-item `Iteration`s, and the source `symbol` is replaced by the concatenation of the n
   bound items. `TailsUnion` becomes n `TailsUnion`s. Each byte operation is an 8-deep bit operation,
   with no routines.
+- **`LengthPrefixed`** (the length-prefix code): `Iteration` and `TailsIntersection` as for an
+  `Automaton` whose state is the number of bytes still to read. The states only count down, so no
+  decoder routine recurses. `TailsUnion` drops a length byte `n` and the `n` bytes after it,
+  `⋃ₙ TUⁿ(x / [n])`. It is one routine, a chain from the longest length down,
+  `TU(… TU(TU(x / [m]) ∪ x / [m−1]) …) ∪ x / [0]`, with one target `TailsUnion` per length (it
+  distributes over `∪`). That is PathMap's `join_k_path_into(n)` below each length byte.
 - **`Automaton`** (Fibonacci, NUL-terminated): a family of decoder routines, one per automaton state.
   Each routine dispatches on the next target item with an ordinary one-item `Iteration` over
   `s <| {item}` and calls the next state's routine, accumulating the codeword in a path parameter,
@@ -261,8 +276,8 @@ egglog 3.0.0). It ran twice side by side, without and with the oracle.
 | mirror (`WEval` = `eval`) | 226 765 of 226 765 |
 | each of the 12 squares | all pass |
 
-The 7-program difference for `interned1` is programs with more than 256 symbols, which a one-byte
-id cannot spell. Under the default budget, 19 checks in `ExNQueens`, `TrieBench` and `GraphBench`
+(These results are from before `interned1`, a one-byte id that could spell at most 256 symbols, was
+replaced by the length-prefix code.) Under the default budget, 19 checks in `ExNQueens`, `TrieBench` and `GraphBench`
 ran out of steps or time in some squares. Those three suites were rerun with a 250× budget (5·10⁹
 steps, 15 minutes per check), and all 331 of their checks passed every square.
 

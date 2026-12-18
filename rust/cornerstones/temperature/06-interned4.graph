@@ -1,9 +1,9 @@
 # cornerstone temperature, target interned4: the optimized operation graph of each compiled routine
-== #main(world)
+== #main
 Routine[#main](): space
 0 ExtractSpaceMention[world](): space
-1 Literal[lit#232](): space
+1 Literal[lit#323](): space
 2 Restriction[]((0,0), (0,1)): space
-3 Literal[lit#233](): space
+3 Literal[lit#324](): space
 4 Restriction[]((0,0), (0,3)): space
 5 Union[]((0,2), (0,4)): space

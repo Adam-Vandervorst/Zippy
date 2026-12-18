@@ -12,7 +12,9 @@ package morkl
  *       structurally — no length or boundary information has to be stored anywhere.
  *    2. ORDER-PRESERVING.  `encode` is monotone in the canonical orders, so `Range` (which slices by
  *       that order) and `Fold` (which visits groups in it) commute with it too.  For interned codes
- *       this is why the table is a SORTED, frozen universe rather than an append-only interner.
+ *       this is why the table is a SORTED, frozen universe rather than an append-only interner.  The
+ *       one exception is [[LengthPrefixCode]] (a short symbol spells below a long one whatever its
+ *       text): under it, `Range` and `Fold` have no translation ([[Code.orderPreserving]]).
  *    3. DECODABLE BY A SMALL AUTOMATON ([[Peel]]).  The four operations that look at the FIRST ITEM —
  *       `Iteration`, `Fold`, `TailsUnion`, `TailsIntersection` — cannot commute structurally, because
  *       one source item is several target items.  The translator implements them by walking this
@@ -22,6 +24,7 @@ package morkl
  *
  *    symbols -> bits    [[FibonacciCode]]      interned, Fibonacci codewords (self-delimiting `…11`)
  *    symbols -> bytes   [[CStringCode]]        the symbol's own characters, NUL-terminated
+ *    symbols -> bytes   [[LengthPrefixCode]]   a length byte, then the symbol's text (or integer)
  *    symbols -> bytes   [[InternedBytesCode]]  interned, a fixed 4-byte big-endian id
  *    bits    -> bytes   [[BitsAsBytes]]        0 -> 0x00, 1 -> 0x01           (letter-to-letter)
  *    bytes   -> bits    [[BytesAsBits]]        a byte -> its 8 bits, MSB first (one-to-eight)
@@ -36,6 +39,8 @@ trait Code[A, B]:
   def encodeItem(item: A): B
   /** the one-item source word a codeword spells */
   def decodeItem(codeword: B): A
+  /** whether `encode` is monotone in the canonical orders (property 2), as `Range` and `Fold` need */
+  def orderPreserving: Boolean = true
 
   final def encode(w: A): B = target.fromItems(source.items(w).map(encodeItem))
   /** the inverse of `encode` on its image; throws on a word that is not a concatenation of codewords */
@@ -45,6 +50,22 @@ trait Code[A, B]:
   final def split(w: B): Iterator[B] =
     val T = target
     def take(x: B, n: Int): B = T.fromItems(T.items(x).take(n))
+    def run(a: Peel.Automaton[B]): Iterator[B] =
+      val Peel.Automaton(start, edges, _) = a
+      Iterator.unfold(w) { x =>
+        if T.isEmpty(x) then None
+        else
+          var q = start; var n = 0; var rest = x; var accepted = false
+          while !accepted do
+            require(!T.isEmpty(rest), s"$name: a truncated codeword in ${T.show(w)}")
+            val item = T.head(rest)
+            rest = T.tail(rest); n += 1
+            edges(q).find(_.guard.admits(item)) match
+              case Some(Edge(_, Next.Accept)) => accepted = true
+              case Some(Edge(_, Next.Go(q2))) => q = q2
+              case None => throw IllegalArgumentException(s"$name: no codeword continues with ${T.show(item)} in ${T.show(w)}")
+          Some((take(x, n), rest))
+      }
     peel match
       case Peel.Width(n) =>
         Iterator.unfold(w) { x =>
@@ -53,21 +74,8 @@ trait Code[A, B]:
             require(T.length(x) >= n, s"$name: a trailing partial codeword in ${T.show(w)}")
             Some((take(x, n), T.drop(x, n)))
         }
-      case Peel.Automaton(start, edges, _) =>
-        Iterator.unfold(w) { x =>
-          if T.isEmpty(x) then None
-          else
-            var q = start; var n = 0; var rest = x; var accepted = false
-            while !accepted do
-              require(!T.isEmpty(rest), s"$name: a truncated codeword in ${T.show(w)}")
-              val item = T.head(rest)
-              rest = T.tail(rest); n += 1
-              edges(q).find(_.guard.admits(item)) match
-                case Some(Edge(_, Next.Accept)) => accepted = true
-                case Some(Edge(_, Next.Go(q2))) => q = q2
-                case None => throw IllegalArgumentException(s"$name: no codeword continues with ${T.show(item)} in ${T.show(w)}")
-            Some((take(x, n), rest))
-        }
+      case a @ Peel.Automaton(_, _, _) => run(a)
+      case Peel.LengthPrefixed(_, a) => run(a)
 
   /** a source length hint (in source items, see [[PathRef.known]]) in target items; -1 when the
    *  codewords have different lengths and the target length is therefore not determined */
@@ -75,7 +83,7 @@ trait Code[A, B]:
     if k < 0 then -1
     else peel match
       case Peel.Width(n) => k * n
-      case Peel.Automaton(_, _, _) => if k == 0 then 0 else -1
+      case Peel.Automaton(_, _, _) | Peel.LengthPrefixed(_, _) => if k == 0 then 0 else -1
 
 
 /** How to read ONE source item off the front of a target word. */
@@ -86,6 +94,10 @@ enum Peel[B]:
    *  next item, until an `Accept` edge ends the codeword.  `depthBound` is the length of the longest
    *  codeword when the code is finite: the depth a decoder can be unrolled to. */
   case Automaton(start: Int, edges: Vector[Vector[Edge[B]]], depthBound: Option[Int])
+  /** a length item `n`, then `n` items: at most `maxBytes` of them.  `decoder` is the same as an
+   *  automaton — a length `n` goes to state `n`, "n items remain", and every state counts down — which
+   *  `Iteration` and `TailsIntersection` decode with; `TailsUnion` needs no automaton (WordTranslate). */
+  case LengthPrefixed(maxBytes: Int, decoder: Automaton[B])
 
 /** `Is(c)` admits exactly the item `c`; `Not(cs)` admits every item except those in `cs`. */
 enum Guard[B]:
@@ -198,9 +210,13 @@ object CStringCode:
   def bounded(table: SymbolTable): CStringCode =
     CStringCode(Some(table.symbols.iterator.map(cesu8(_).length + 1).maxOption.getOrElse(1)))
 
-  def cesu8(s: String): Vector[Int] = s.iterator.flatMap { c =>
+  def cesu8(s: String): Vector[Int] =
+    require(!s.contains('\u0000'), s"symbol \"$s\" contains U+0000, which is the terminator")
+    cesu8Units(s)
+
+  /** each UTF-16 unit of `s` as its own 1–3 byte UTF-8 sequence, U+0000 included */
+  def cesu8Units(s: String): Vector[Int] = s.iterator.flatMap { c =>
     val u = c.toInt
-    require(u != 0, s"symbol \"$s\" contains U+0000, which is the terminator")
     if u < 0x80 then Iterator(u)
     else if u < 0x800 then Iterator(0xC0 | (u >> 6), 0x80 | (u & 0x3F))
     else Iterator(0xE0 | (u >> 12), 0x80 | ((u >> 6) & 0x3F), 0x80 | (u & 0x3F))
@@ -215,6 +231,72 @@ object CStringCode:
       else if (b & 0xE0) == 0xC0 then { sb += (((b & 0x1F) << 6) | (bs(i + 1) & 0x3F)).toChar; i += 2 }
       else { sb += (((b & 0x0F) << 12) | ((bs(i + 1) & 0x3F) << 6) | (bs(i + 2) & 0x3F)).toChar; i += 3 }
     sb.toString
+
+/** a word the code cannot spell: a symbol longer than a [[LengthPrefixCode]] allows, say */
+final class NoCodeword(msg: String) extends IllegalArgumentException(msg)
+
+/** SYMBOLS AS LENGTH-PREFIXED BYTE STRINGS — Zippy_symbols to Zippy_bytes, with no table.
+ *
+ *  A symbol is spelled by one byte holding the length of its spelling, then the spelling: its text as
+ *  CESU-8 ([[LengthPrefixCode.Spelling.Text]]), or, for symbols that are decimal integers, the integer's
+ *  minimal two's-complement big-endian bytes ([[LengthPrefixCode.Spelling.Integer]] — how PathMap's
+ *  OEIS benchmark spells its numbers, `BigInt::to_signed_bytes_be`).
+ *
+ *  `maxBytes` (1 to 255) bounds a spelling, and it is the size of the code: its decoder has a state per
+ *  number of bytes still to read, so every translated `Iteration` decodes with `maxBytes + 1` small
+ *  routines.  A symbol spelled longer has no codeword ([[NoCodeword]]); [[LengthPrefixCode.bounded]]
+ *  takes the least bound a symbol table needs, under a cap.
+ *
+ *  Prefix-free (the length says where a codeword ends) and decodable, but not order-preserving: "b"
+ *  (length 1) spells below "aa" (length 2), where `String` order has "aa" first.  So `Range` and `Fold`
+ *  have no translation under it. */
+final class LengthPrefixCode(val maxBytes: Int = 255, val spelling: LengthPrefixCode.Spelling = LengthPrefixCode.Spelling.Text)
+    extends Code[PathValue, Bytes]:
+  import LengthPrefixCode.Spelling
+  require(1 <= maxBytes && maxBytes <= 255, s"a length byte bounds a spelling to 1..255 bytes (got $maxBytes)")
+  def name = s"lenprefix$maxBytes"
+  def source = Symbols.alphabet
+  def target = Bytes.alphabet
+  override def orderPreserving = false
+  val peel: Peel[Bytes] = Peel.LengthPrefixed(maxBytes, Peel.Automaton(0,
+    (Vector(Edge(Guard.Is(Bytes(0)), Next.Accept)) ++ (1 to maxBytes).map(n => Edge(Guard.Is(Bytes(n)), Next.Go(n)))) +:
+      (1 to maxBytes).map(k => Vector(Edge(Guard.Not(Vector.empty[Bytes]), if k == 1 then Next.Accept else Next.Go(k - 1)))).toVector,
+    Some(maxBytes + 1)))
+  def spell(symbol: String): Vector[Int] = spelling match
+    case Spelling.Text => CStringCode.cesu8Units(symbol)
+    case Spelling.Integer =>
+      val n = try BigInt(symbol) catch case _: NumberFormatException => throw NoCodeword(s"$name: \"$symbol\" is not an integer")
+      if n.toString != symbol then throw NoCodeword(s"$name: \"$symbol\" is not an integer in canonical form")
+      n.toByteArray.iterator.map(_ & 0xff).toVector
+  def encodeItem(item: PathValue): Bytes =
+    val bs = spell(item.items.head)
+    if bs.length > maxBytes then throw NoCodeword(s"$name: \"${item.items.head.take(40)}\" is spelled in ${bs.length} bytes")
+    Bytes.fromInts(bs.length +: bs)
+  def decodeItem(c: Bytes): PathValue =
+    val v = c.toVector
+    require(v.nonEmpty && v.head == v.length - 1, s"$name: not one length-prefixed codeword: $c")
+    PathValue((spelling match
+      case Spelling.Text => CStringCode.uncesu8(v.tail)
+      case Spelling.Integer => BigInt(v.tail.map(_.toByte).toArray).toString) :: Nil)
+
+object LengthPrefixCode:
+  enum Spelling:
+    case Text, Integer
+
+  /** the least bound the table's symbols need, but at most `cap`: a longer symbol has no codeword */
+  def bounded(table: SymbolTable, cap: Int = 255, spelling: Spelling = Spelling.Text): LengthPrefixCode =
+    val probe = LengthPrefixCode(255, spelling)
+    val longest = table.symbols.iterator.map(s => try probe.spell(s).length catch case _: NoCodeword => 0).maxOption.getOrElse(1)
+    LengthPrefixCode(longest.max(1).min(cap), spelling)
+
+  /** the bound and spelling the replays use: `-Dzippy.lenprefix.maxBytes` (255) and
+   *  `-Dzippy.lenprefix.spelling` (`text` or `integer`) */
+  def configured(table: SymbolTable): LengthPrefixCode =
+    val cap = sys.props.get("zippy.lenprefix.maxBytes").flatMap(_.toIntOption).getOrElse(255)
+    val spelling = sys.props.get("zippy.lenprefix.spelling").map(_.toLowerCase) match
+      case Some("integer") => Spelling.Integer
+      case _ => Spelling.Text
+    bounded(table, cap, spelling)
 
 /** INTERNED SYMBOLS AS FIXED-WIDTH IDS — Zippy_symbols to Zippy_bytes, the high-performance encoding.
  *

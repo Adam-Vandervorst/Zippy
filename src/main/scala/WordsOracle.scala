@@ -13,7 +13,8 @@ import scala.collection.mutable
  *
  *    - the mirror:          `WEval.run(p, e) == out`;
  *    - every translation of WordLanguagesCheck's matrix (`allFromSymbols`): Fibonacci bits (recursive
- *      and unrolled), NUL-terminated bytes (recursive and unrolled), interned 4-byte and 1-byte ids,
+ *      and unrolled), NUL-terminated bytes (recursive and unrolled), interned 4-byte ids, length-prefixed
+ *      bytes (`translate-unordered` where the program has a `Range` or `Fold`),
  *      and onwards bits->bytes, bits->symbols, bytes->bits and bytes->symbols on translated programs —
  *      each square `WEval.run(t.program(p), t.env(e)) == out.map(encode)`.
  *
@@ -311,9 +312,10 @@ object WordsOracle:
     square("cstring-unrolled", Translate(CStringCode.bounded(table), unroll = true), p, e, want0.map(cstr.encode))
     val i4 = InternedBytesCode(table)
     val ids = square("interned4", Translate(i4), p, e, want0.map(i4.encode))
-    if table.size <= 256 then
-      val i1 = InternedBytesCode(table, 1)
-      square("interned1", Translate(i1), p, e, want0.map(i1.encode))
+    val lp = LengthPrefixCode.configured(table)
+    attempt(want0.map(lp.encode)) match
+      case Right(want) => square("lenprefix", Translate(lp), p, e, want)
+      case Left(why) => st.verdict("lenprefix", s"translate-$why")
     for (bp, be, bw) <- bits do
       val bb = square("bits->bytes(fibonacci)", Translate.bitsToBytes, bp, be, bw.map(BitsAsBytes.encode))
       val toSym = BitsAsSymbols()
@@ -339,6 +341,8 @@ object WordsOracle:
       case _: WEval.OutOfBudget => Left("budget")
       case _: StackOverflowError => Left("stack")
       case e: NoSuchElementException if e.getMessage != null && e.getMessage.contains("symbol table") => Left("out-of-table")
+      case _: Translate.Unordered => Left("unordered")
+      case _: NoCodeword => Left("no-codeword")
       case t: Throwable =>
         lastError.set(s"exception: ${t.getClass.getName}: ${t.getMessage}")
         Left(s"error-${t.getClass.getSimpleName}")

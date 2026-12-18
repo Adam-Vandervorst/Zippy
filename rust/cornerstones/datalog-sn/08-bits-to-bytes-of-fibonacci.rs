@@ -1,235 +1,147 @@
 // cornerstone datalog-sn: semi-naive transitive closure: a self-recursive routine whose delta argument shrinks to empty
-// target bits->bytes(fibonacci) (bytes dialect), compiled from the optimized graph in 08-bits-to-bytes-of-fibonacci.graph; program key c3e48f685660cca31992
-// inputs, bound by position from 08-bits-to-bytes-of-fibonacci.dat (`C <id> <program> <repetitions>`, then K/L/R/M lines, `E`):
-//   K[0] = ""
-//   K[1] = "00"
-//   K[2] = "01"
-//   L[0] = a literal, 1 paths
-//   L[1] = a literal, 1 paths
+// target bits->bytes(fibonacci) (bytes dialect), compiled from the optimized graph in 08-bits-to-bytes-of-fibonacci.graph; program key df90d4e8f8670da819f0
+// constants and literals are in the code; inputs, bound by position from 08-bits-to-bytes-of-fibonacci.dat (`C <id> <program> <repetitions>`, then R/M lines, `E`):
 //   M[0] = S"edges", 3 paths
 // value: 6 paths
 // build: rustc --edition 2024 -C opt-level=2 -C target-cpu=native --extern zippy_pm=$ZIPPY_PM/libzippy_pm.rlib -L dependency=$ZIPPY_PM/deps 08-bits-to-bytes-of-fibonacci.rs -o 08-bits-to-bytes-of-fibonacci
-// run:   ./08-bits-to-bytes-of-fibonacci 08-bits-to-bytes-of-fibonacci.dat [--no-memo | --counts | --check]
+// run:   ./08-bits-to-bytes-of-fibonacci 08-bits-to-bytes-of-fibonacci.dat [--counts | --check]
 
 use zippy_pm as zp;
 
 mod p0 {
 use zippy_pm as zp;
+use zippy_pm::prelude::*;
 
-fn r0(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
-    let mut k2 = rt.key(1);
-    k2.space(rt, b0);
-    k2.space(rt, b1);
-    k2.space(rt, b2);
-    if let Some(v) = rt.look(&k2) {
-        return v;
-    }
+// inputs: 0 paths, 1 spaces
+fn r0(rt: &mut zp::Rt, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
     rt.enter();
-    let s4 = r1(rt, i, &i.k[0], b2, b0);
-    let s5 = zp::sub(&s4, b1);
-    let s6 = zp::union(b1, &s5);
-    let s7 = r2s(rt, i, b0, &s6, &s5);
-    let s8 = zp::union(b1, &s7);
-    let res3 = s8;
+    let s2 = r1(rt, 0, &mut b2.read_zipper(), b0);
+    let s3 = zp::sub(&s2, b1);
+    let mut s4 = b1.clone();
+    zp::grow(&mut s4, s3.clone());
+    let s5 = if zp::equal(&s4, b1) && zp::equal(&s3, b2) { zp::Space::new() } else { r0(rt, b0, &s4, &s3) };
+    let mut s6 = b1.clone();
+    zp::grow(&mut s6, s5.clone());
+    let res7 = s6;
     rt.leave();
-    rt.keep(k2, &res3);
-    res3
+    res7
 }
 
-fn r1(rt: &mut zp::Rt, i: &zp::In, a0: &[u8], b0: &zp::Space, b1: &zp::Space) -> zp::Space {
-    let mut k9 = rt.key(2);
-    k9.path(a0);
-    k9.space(rt, b0);
-    k9.space(rt, b1);
-    if let Some(v) = rt.look(&k9) {
-        return v;
-    }
+fn r1(rt: &mut zp::Rt, n0: usize, b0: &mut zp::Rz<'_>, b1: &zp::Space) -> zp::Space {
+    let d11 = b0.path().len();
     rt.enter();
-    let s12 = zp::res(b0, &i.l[0]);
-    let p17 = zp::cat_path(a0, &i.k[1]);
-    let s11 = {
-      let mut acc15 = zp::Acc::new();
-      for (h13, t14) in zp::groups(&s12) {
+    let mut s8 = zp::Space::new();
+    {
+      let mut wz9 = s8.write_zipper();
+      for h10 in (b0.child_mask() & zp::ByteMask([0x1, 0x0, 0x0, 0x0])).iter() {
         rt.tick();
-        let s18 = r1(rt, i, &p17, &t14, b1);
-        acc15.add(s18);
+        b0.descend_to_byte(h10);
+        let s12 = r1(rt, n0, &mut *b0, b1);
+        wz9.join_map_into(s12);
+        b0.ascend_byte();
       }
-      acc15.done()
-    };
-    let s20 = zp::res(b0, &i.l[1]);
-    let p25 = zp::cat_path(a0, &i.k[2]);
-    let s19 = {
-      let mut acc23 = zp::Acc::new();
-      for (h21, t22) in zp::groups(&s20) {
+      for h13 in (b0.child_mask() & zp::ByteMask([0x2, 0x0, 0x0, 0x0])).iter() {
         rt.tick();
-        let s26 = r3(rt, i, &p25, &t22, b1);
-        acc23.add(s26);
+        b0.descend_to_byte(h13);
+        let s14 = r2(rt, n0, &mut *b0, b1);
+        wz9.join_map_into(s14);
+        b0.ascend_byte();
       }
-      acc23.done()
-    };
-    let s27 = zp::union(&s11, &s19);
-    let res10 = s27;
+    }
+    let res15 = s8;
     rt.leave();
-    rt.keep(k9, &res10);
-    res10
+    res15
 }
 
-fn r2s(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space, b1: &zp::Space, b2: &zp::Space) -> zp::Space {
-    let mut k28 = rt.key(3);
-    k28.space(rt, b0);
-    k28.space(rt, b1);
-    k28.space(rt, b2);
-    if let Some(v) = rt.look(&k28) {
-        return v;
-    }
+fn r2(rt: &mut zp::Rt, n0: usize, b0: &mut zp::Rz<'_>, b1: &zp::Space) -> zp::Space {
+    let d19 = b0.path().len();
     rt.enter();
-    let mut same30 = true;
-    if same30 {
-        let s31 = r1(rt, i, &i.k[0], b2, b0);
-        let s32 = zp::sub(&s31, b1);
-        let s33 = zp::union(b1, &s32);
-        same30 = rt.same(&s33, b1);
+    let mut s16 = zp::Space::new();
+    {
+      let mut wz17 = s16.write_zipper();
+      for h18 in (b0.child_mask() & zp::ByteMask([0x1, 0x0, 0x0, 0x0])).iter() {
+        rt.tick();
+        b0.descend_to_byte(h18);
+        let s20 = r1(rt, n0, &mut *b0, b1);
+        wz17.join_map_into(s20);
+        b0.ascend_byte();
+      }
+      for h21 in (b0.child_mask() & zp::ByteMask([0x2, 0x0, 0x0, 0x0])).iter() {
+        rt.tick();
+        b0.descend_to_byte(h21);
+        let p22 = zp::cat_path(&b0.path()[n0..d19], b"\x01");
+        wz17.descend_to(&p22);
+        let s23 = b0.make_map();
+        let s24 = zp::res(b1, &s23);
+        let s25 = r3(rt, &mut s24.read_zipper());
+        wz17.join_map_into(s25);
+        wz17.ascend((&p22).len());
+        b0.ascend_byte();
+      }
     }
-    if same30 {
-        let s34 = r1(rt, i, &i.k[0], b2, b0);
-        let s35 = zp::sub(&s34, b1);
-        same30 = rt.same(&s35, b2);
-    }
-    let res29 = if same30 {
-        b1.clone()
-    } else {
-        r0(rt, i, b0, b1, b2)
-    };
+    let res26 = s16;
     rt.leave();
-    rt.keep(k28, &res29);
-    res29
+    res26
 }
 
-fn r3(rt: &mut zp::Rt, i: &zp::In, a0: &[u8], b0: &zp::Space, b1: &zp::Space) -> zp::Space {
-    let mut k36 = rt.key(4);
-    k36.path(a0);
-    k36.space(rt, b0);
-    k36.space(rt, b1);
-    if let Some(v) = rt.look(&k36) {
-        return v;
-    }
+fn r3(rt: &mut zp::Rt, b0: &mut zp::Rz<'_>) -> zp::Space {
     rt.enter();
-    let s39 = zp::res(b0, &i.l[0]);
-    let p44 = zp::cat_path(a0, &i.k[1]);
-    let s38 = {
-      let mut acc42 = zp::Acc::new();
-      for (h40, t41) in zp::groups(&s39) {
+    let mut s27 = zp::Space::new();
+    {
+      let mut wz28 = s27.write_zipper();
+      for h29 in (b0.child_mask() & zp::ByteMask([0x1, 0x0, 0x0, 0x0])).iter() {
         rt.tick();
-        let s45 = r1(rt, i, &p44, &t41, b1);
-        acc42.add(s45);
+        b0.descend_to_byte(h29);
+        let s30 = r3(rt, &mut *b0);
+        wz28.join_map_into(s30);
+        b0.ascend_byte();
       }
-      acc42.done()
-    };
-    let s47 = zp::res(b0, &i.l[1]);
-    let p52 = zp::cat_path(a0, &i.k[2]);
-    let s46 = {
-      let mut acc50 = zp::Acc::new();
-      for (h48, t49) in zp::groups(&s47) {
+      for h31 in (b0.child_mask() & zp::ByteMask([0x2, 0x0, 0x0, 0x0])).iter() {
         rt.tick();
-        let s53 = r4(rt, i, &p52, &t49, b1);
-        acc50.add(s53);
+        b0.descend_to_byte(h31);
+        let s32 = r4(rt, &mut *b0);
+        wz28.join_map_into(s32);
+        b0.ascend_byte();
       }
-      acc50.done()
-    };
-    let s54 = zp::union(&s38, &s46);
-    let res37 = s54;
+    }
+    let res33 = s27;
     rt.leave();
-    rt.keep(k36, &res37);
-    res37
+    res33
 }
 
-fn r4(rt: &mut zp::Rt, i: &zp::In, a0: &[u8], b0: &zp::Space, b1: &zp::Space) -> zp::Space {
-    let mut k55 = rt.key(5);
-    k55.path(a0);
-    k55.space(rt, b0);
-    k55.space(rt, b1);
-    if let Some(v) = rt.look(&k55) {
-        return v;
-    }
+fn r4(rt: &mut zp::Rt, b0: &mut zp::Rz<'_>) -> zp::Space {
     rt.enter();
-    let s57 = zp::res(b1, b0);
-    let s58 = r5(rt, i, &s57);
-    let s59 = zp::wrap(&s58, a0);
-    let res56 = s59;
+    let mut s34 = zp::Space::new();
+    {
+      let mut wz35 = s34.write_zipper();
+      for h36 in (b0.child_mask() & zp::ByteMask([0x1, 0x0, 0x0, 0x0])).iter() {
+        rt.tick();
+        b0.descend_to_byte(h36);
+        let s37 = r3(rt, &mut *b0);
+        wz35.join_map_into(s37);
+        b0.ascend_byte();
+      }
+      for h38 in (b0.child_mask() & zp::ByteMask([0x2, 0x0, 0x0, 0x0])).iter() {
+        rt.tick();
+        b0.descend_to_byte(h38);
+        wz35.join_into(&*b0);
+        b0.ascend_byte();
+      }
+    }
+    let res39 = s34;
     rt.leave();
-    rt.keep(k55, &res56);
-    res56
+    res39
 }
 
-fn r5(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space) -> zp::Space {
-    let mut k60 = rt.key(6);
-    k60.space(rt, b0);
-    if let Some(v) = rt.look(&k60) {
-        return v;
-    }
-    rt.enter();
-    let s63 = zp::res(b0, &i.l[0]);
-    let s62 = {
-      let mut acc66 = zp::Acc::new();
-      for (h64, t65) in zp::groups(&s63) {
-        rt.tick();
-        let s68 = r5(rt, i, &t65);
-        acc66.add(s68);
-      }
-      acc66.done()
-    };
-    let s70 = zp::res(b0, &i.l[1]);
-    let s69 = {
-      let mut acc73 = zp::Acc::new();
-      for (h71, t72) in zp::groups(&s70) {
-        rt.tick();
-        let s75 = r6(rt, i, &t72);
-        acc73.add(s75);
-      }
-      acc73.done()
-    };
-    let s76 = zp::union(&s62, &s69);
-    let res61 = s76;
-    rt.leave();
-    rt.keep(k60, &res61);
-    res61
-}
-
-fn r6(rt: &mut zp::Rt, i: &zp::In, b0: &zp::Space) -> zp::Space {
-    let mut k77 = rt.key(7);
-    k77.space(rt, b0);
-    if let Some(v) = rt.look(&k77) {
-        return v;
-    }
-    rt.enter();
-    let s80 = zp::res(b0, &i.l[0]);
-    let s79 = {
-      let mut acc83 = zp::Acc::new();
-      for (h81, t82) in zp::groups(&s80) {
-        rt.tick();
-        let s85 = r5(rt, i, &t82);
-        acc83.add(s85);
-      }
-      acc83.done()
-    };
-    let s87 = zp::res(b0, &i.l[1]);
-    let s86 = zp::tails_union(&s87);
-    let s88 = zp::union(&s79, &s86);
-    let res78 = s88;
-    rt.leave();
-    rt.keep(k77, &res78);
-    res78
-}
-
+pub fn init() {}
 pub fn run(rt: &mut zp::Rt, i: &zp::In) -> zp::Space {
-    let s1 = r0(rt, i, &i.m[0], &i.m[0], &i.m[0]);
+    let s1 = r0(rt, &i.m[0], &i.m[0], &i.m[0]);
     s1
 }
-// inputs: K 3, L 2, R 0, M 1
 }
 
 static PROGRAMS: &[zp::Program] = &[
-  zp::Program { key: "c3e48f685660cca31992", run: p0::run, consts: 3, lits: 2, refs: 0, mens: 1 },
+  zp::Program { key: "df90d4e8f8670da819f0", init: p0::init, run: p0::run, refs: 0, mens: 1 },
 ];
 
 fn main() {

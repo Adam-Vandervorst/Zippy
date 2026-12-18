@@ -46,10 +46,12 @@ trait Alphabet[W]:
   def tag(i: Int): W
 
   final def isEmpty(w: W): Boolean = length(w) == 0
-  /** the items of `w`, each as a one-item word */
-  final def items(w: W): Iterator[W] =
+  /** the items of `w`, each as a one-item word (an instance overrides this when `tail` copies, so that
+   *  it is linear in the word) */
+  def items(w: W): Iterator[W] =
     Iterator.unfold(w)(x => if isEmpty(x) then None else Some((head(x), tail(x))))
-  final def fromItems(ws: IterableOnce[W]): W = ws.iterator.foldLeft(empty)(concat)
+  /** the words concatenated (an instance overrides this when `concat` copies, so that it is linear) */
+  def fromItems(ws: IterableOnce[W]): W = ws.iterator.foldLeft(empty)(concat)
   final val ordering: Ordering[W] = (a, b) => compare(a, b)
 
 
@@ -149,6 +151,11 @@ object Bytes:
     def length(w: Bytes) = w.a.length
     def concat(x: Bytes, y: Bytes) =
       if x.a.length == 0 then y else if y.a.length == 0 then x else new Bytes(Array.concat(x.a, y.a))
+    override def items(w: Bytes) = w.a.iterator.map(b => new Bytes(Array(b)))
+    override def fromItems(ws: IterableOnce[Bytes]) =
+      val out = Array.newBuilder[Byte]
+      ws.iterator.foreach(w => out.addAll(w.a))
+      new Bytes(out.result())
     def head(w: Bytes) = new Bytes(java.util.Arrays.copyOfRange(w.a, 0, 1))
     def tail(w: Bytes) = new Bytes(java.util.Arrays.copyOfRange(w.a, 1, w.a.length))
     def startsWith(w: Bytes, p: Bytes) =
@@ -169,6 +176,8 @@ object Symbols:
     val empty = PathValue(Nil)
     def length(w: PathValue) = w.items.length
     def concat(a: PathValue, b: PathValue) = PathValue(a.items ++ b.items)
+    override def items(w: PathValue) = w.items.iterator.map(i => PathValue(i :: Nil))
+    override def fromItems(ws: IterableOnce[PathValue]) = PathValue(ws.iterator.flatMap(_.items).toList)
     def head(w: PathValue) = PathValue(w.items.head :: Nil)
     def tail(w: PathValue) = PathValue(w.items.tail)
     def startsWith(w: PathValue, p: PathValue) = w.items.startsWith(p.items)

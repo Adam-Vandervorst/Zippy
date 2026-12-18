@@ -1,108 +1,107 @@
 # cornerstone aunt, target fibonacci: the optimized operation graph of each compiled routine
-== #main(family, people)
+== #main
 Routine[#main](): space
 0 ExtractSpaceMention[family](): space
 1 ExtractSpaceMention[people](): space
 2 Constant[lit64:](): path
-3 Call[§iter0.q0]((0,2), (0,1), (0,0)): space
-4 Constant[0.0.0.0.1.1](): path
-5 Wrap[]((0,3), (0,4)): space
-== §iter0.q0(§acc0, §s1, family)
+3 Constant[1.0.1.1](): path
+4 Unwrap[]((0,0), (0,3)): space
+5 Constant[1.0.0.0.1.1](): path
+6 Unwrap[]((0,0), (0,5)): space
+7 Constant[1.0.0.1.1](): path
+8 Unwrap[]((0,0), (0,7)): space
+9 Call[§iter0.q0]((0,2), (0,1), (0,0), (0,4), (0,6), (0,8)): space
+10 Constant[0.0.0.0.1.1](): path
+11 Wrap[]((0,9), (0,10)): space
+== §iter0.q0
 Routine[§iter0.q0](): space
 0 ExtractPathRef[§acc0](): path
 1 ExtractSpaceMention[§s1](): space
 2 ExtractSpaceMention[family](): space
-3 Constant[0](): path
-4 Singleton[]((0,3)): space
-5 Restriction[]((0,1), (0,4)): space
-6 Concat[]((0,0), (0,3)): path
-7 Iteration[_]((0,5)): space
+3 ExtractSpaceMention[#inv§iter0.q1#0](): space
+4 ExtractSpaceMention[#inv§iter0.q1#1](): space
+5 ExtractSpaceMention[#inv§iter0.q1#2](): space
+6 Literal[lit#0](): space
+7 Restriction[]((0,1), (0,6)): space
+8 Constant[0](): path
+9 Iteration[_]((0,7)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r5](): space
-  2 Call[§iter0.q0]((0,6), (1,1), (0,2)): space
-8 Constant[1](): path
-9 Singleton[]((0,8)): space
-10 Restriction[]((0,1), (0,9)): space
-11 Concat[]((0,0), (0,8)): path
-12 Iteration[_]((0,10)): space
+  2 Concat[]((0,0), (0,8)): path
+  3 Call[§iter0.q0]((1,2), (1,1), (0,2), (0,3), (0,4), (0,5)): space
+10 Literal[lit#1](): space
+11 Restriction[]((0,1), (0,10)): space
+12 Constant[1](): path
+13 Iteration[_]((0,11)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r6](): space
-  2 Call[§iter0.q1]((0,11), (1,1), (0,2)): space
-13 Union[]((0,7), (0,12)): space
-== §iter0.q1(§acc0, §s1, family)
+  2 Concat[]((0,0), (0,12)): path
+  3 Call[§iter0.q1]((1,2), (1,1), (0,2), (0,3), (0,4), (0,5)): space
+14 Union[]((0,9), (0,13)): space
+== §iter0.q1
 Routine[§iter0.q1](): space
 0 ExtractPathRef[§acc0](): path
 1 ExtractSpaceMention[§s1](): space
 2 ExtractSpaceMention[family](): space
-3 Constant[0](): path
-4 Singleton[]((0,3)): space
-5 Restriction[]((0,1), (0,4)): space
-6 Concat[]((0,0), (0,3)): path
-7 Iteration[_]((0,5)): space
+3 ExtractSpaceMention[#inv§iter0.q1#0](): space
+4 ExtractSpaceMention[#inv§iter0.q1#1](): space
+5 ExtractSpaceMention[#inv§iter0.q1#2](): space
+6 Literal[lit#0](): space
+7 Restriction[]((0,1), (0,6)): space
+8 Constant[0](): path
+9 Iteration[_]((0,7)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r7](): space
-  2 Call[§iter0.q0]((0,6), (1,1), (0,2)): space
-8 Constant[1](): path
-9 Singleton[]((0,8)): space
-10 Restriction[]((0,1), (0,9)): space
-11 Concat[]((0,0), (0,8)): path
-12 Iteration[_]((0,10)): space
+  2 Concat[]((0,0), (0,8)): path
+  3 Call[§iter0.q0]((1,2), (1,1), (0,2), (0,3), (0,4), (0,5)): space
+10 Literal[lit#1](): space
+11 Restriction[]((0,1), (0,10)): space
+12 Iteration[_]((0,11)): space
   0 ExtractPathRef[_](): path
-  1 ExtractSpaceMention[§r8](): space
-  2 Call[§iter0.body]((0,11), (1,1), (0,2)): space
-13 Union[]((0,7), (0,12)): space
-== §iter0.body(person, §r4, family)
-Routine[§iter0.body](): space
-0 ExtractPathRef[person](): path
-1 ExtractSpaceMention[§r4](): space
-2 ExtractSpaceMention[family](): space
-3 Constant[1.0.1.1](): path
-4 Unwrap[]((0,2), (0,3)): space
-5 Constant[1.0.0.0.1.1](): path
-6 Unwrap[]((0,2), (0,5)): space
-7 Concat[]((0,5), (0,0)): path
-8 Unwrap[]((0,2), (0,7)): space
-9 Restriction[]((0,6), (0,8)): space
-10 Call[§tails∪0.q0]((0,9)): space
-11 Restriction[]((0,4), (0,10)): space
-12 Call[§tails∪0.q0]((0,11)): space
-13 Subtraction[]((0,12), (0,8)): space
-14 Constant[1.0.0.1.1](): path
-15 Unwrap[]((0,2), (0,14)): space
-16 Intersection[]((0,13), (0,15)): space
-17 Wrap[]((0,16), (0,0)): space
-== §tails∪0.q0(§s0)
+  1 ExtractSpaceMention[_](): space
+  2 Literal[lit#2](): space
+13 Constant[1.0.0.0.1.1](): path
+14 Constant[1](): path
+15 Concat[]((0,0), (0,14)): path
+16 Concat[]((0,13), (0,15)): path
+17 Unwrap[]((0,2), (0,16)): space
+18 Restriction[]((0,4), (0,17)): space
+19 Call[§tails∪0.q0]((0,18)): space
+20 Restriction[]((0,3), (0,19)): space
+21 Call[§tails∪0.q0]((0,20)): space
+22 Subtraction[]((0,21), (0,17)): space
+23 Intersection[]((0,22), (0,5)): space
+24 Wrap[]((0,23), (0,15)): space
+25 Composition[]((0,12), (0,24)): space
+26 Union[]((0,9), (0,25)): space
+== §tails∪0.q0
 Routine[§tails∪0.q0](): space
 0 ExtractSpaceMention[§s0](): space
-1 Constant[0](): path
-2 Singleton[]((0,1)): space
-3 Restriction[]((0,0), (0,2)): space
-4 Iteration[_]((0,3)): space
+1 Literal[lit#0](): space
+2 Restriction[]((0,0), (0,1)): space
+3 Iteration[_]((0,2)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r0](): space
   2 Call[§tails∪0.q0]((1,1)): space
-5 Constant[1](): path
-6 Singleton[]((0,5)): space
-7 Restriction[]((0,0), (0,6)): space
-8 Iteration[_]((0,7)): space
+4 Literal[lit#1](): space
+5 Restriction[]((0,0), (0,4)): space
+6 Iteration[_]((0,5)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r1](): space
   2 Call[§tails∪0.q1]((1,1)): space
-9 Union[]((0,4), (0,8)): space
-== §tails∪0.q1(§s0)
+7 Union[]((0,3), (0,6)): space
+== §tails∪0.q1
 Routine[§tails∪0.q1](): space
 0 ExtractSpaceMention[§s0](): space
-1 Constant[0](): path
-2 Singleton[]((0,1)): space
-3 Restriction[]((0,0), (0,2)): space
-4 Iteration[_]((0,3)): space
+1 Literal[lit#0](): space
+2 Restriction[]((0,0), (0,1)): space
+3 Iteration[_]((0,2)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r2](): space
   2 Call[§tails∪0.q0]((1,1)): space
-5 Constant[1](): path
-6 Singleton[]((0,5)): space
-7 Restriction[]((0,0), (0,6)): space
-8 Iteration[_]((0,7)): space
+4 Literal[lit#1](): space
+5 Restriction[]((0,0), (0,4)): space
+6 Iteration[_]((0,5)): space
   0 ExtractPathRef[_](): path
   1 ExtractSpaceMention[§r3](): space
-9 Union[]((0,4), (0,8)): space
+7 Union[]((0,3), (0,6)): space

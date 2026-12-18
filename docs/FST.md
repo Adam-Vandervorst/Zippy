@@ -3,17 +3,19 @@
 Zippy programs in all three dialects — Zippy_symbols (`Space`), Zippy_bits and Zippy_bytes (docs/WORDS.md)
 — can be compiled to C++ and run on [OpenFst](https://github.com/google-research/openfst). This back-end
 replaces the trie with a finite-state automaton.
-- **What it compiles.** The compiler starts from the optimized operation graph.
+- **What it compiles.** The program's plan (`Plan.scala`): the optimized operation graphs `execT`
+  interprets, after the front end both compiled back-ends share (docs/PATHMAP.md §2).
 - **What it emits.** Binders become loops. The set algebra between two stored values becomes one
   lazily composed automaton, walked once.
 - **Where values live.** Stored values are states of one hash-consed OpenFst `VectorFst`.
 
 | file | what it is |
 | --- | --- |
-| [`cpp/zippy_fst.h`](../cpp/zippy_fst.h) | what compiled programs are written against: the store's inline reads, the lazy views, `mat`, loops and tables (no OpenFst in it) |
+| [`cpp/zippy_fst.h`](../cpp/zippy_fst.h) | what compiled programs are written against: the store's inline reads, the lazy views, `mat`, loops (no OpenFst in it) |
 | [`cpp/zippy_fst.cc`](../cpp/zippy_fst.cc) | the store and its memoised operations, OpenFst's algorithms as a second implementation, the batch runner |
 | [`cpp/CMakeLists.txt`](../cpp/CMakeLists.txt) | builds `libzippy_fst`, with OpenFst (and the Abseil it fetches) as a sub-project |
-| [`src/main/scala/FstBackend.scala`](../src/main/scala/FstBackend.scala) | the compiler (optimized operation graph to C++), the dialects' labels, batches (compile, run, decode) |
+| [`src/main/scala/Plan.scala`](../src/main/scala/Plan.scala) | the front end this back-end, the Rust one and `execT` share |
+| [`src/main/scala/FstBackend.scala`](../src/main/scala/FstBackend.scala) | the compiler (a plan to C++), the dialects' labels, batches (compile, run, decode) |
 | [`src/main/scala/FstRun.scala`](../src/main/scala/FstRun.scala) | replays a captured test run on the back-end, in thirteen targets (`--backend pm` replays it on the Rust back-end, [docs/PATHMAP.md](PATHMAP.md)) |
 | [`src/test/scala/FstBackendCheck.scala`](../src/test/scala/FstBackendCheck.scala) | native programs of each dialect, routines, and the two implementations against each other |
 | [`src/test/scala/CornerstoneFst.scala`](../src/test/scala/CornerstoneFst.scala) | the seven cornerstones' C++ in every target, and their cases at larger sizes for timing (§6.3) |
@@ -58,31 +60,37 @@ runs, not from the expression tree:
 1. **One front end for the three dialects.** Bits and bytes are read as symbols, item for item
    (`BitsAsSymbols`, `BytesAsSymbols`). The program is unchanged, and the dialect only decides the
    labels.
-2. **Calls, lowered with bounded inlining.** A union-saturating self-recursion, or a mutually
-   recursive SCC, becomes a `Fixpoint` as in `lowerCalls`. An acyclic routine is inlined only when
-   no call of it sits inside a loop body, and it is called once or its body with every inlined
-   callee expanded stays under 64 nodes. Everything else stays a routine.
-   - Inlining every acyclic routine, as `lowerCalls` does, is exponential in the translated
-     programs. Their Iterations are chains of decoder routines, each calling the next once per item,
-     and puzzle15 in `fibonacci-unrolled` came to 915 MB of C++.
-   - A routine called inside a loop is called once per group, and its call table makes a repeated
-     call a lookup.
+2. **One plan for the compiled back-ends and `execT`** (`FstBackend.plan`, Plan.scala; docs/PATHMAP.md
+   §2 describes each step):
+   - lowering, with bounded inlining by simultaneous substitution;
+   - tabling as a trie;
+   - the stationary-argument rule;
+   - static-argument hoisting;
+   - `simplify` (the identities of ∅ and ε, constant folding over literals and constant paths, path
+     fusion, loop-invariant code motion, distributivity of concatenation over union), then `transpile`
+     and `optimize`. A value no loop around it
+     reads ends up outside them all, as `T · v`: `T` is the loops over the guard, a test (`Plan.test`).
+     It compiles to `zf::has_groups(st, x) ? v : ∅`, or to `zf::has_depth`, a search that stops at the
+     first path deep enough. Over `x <| Y` or `x \| Y` (one-label `Y`) it is `zf::has_depth_in`, over
+     `x`'s own arcs, so the restriction is not computed (timings and replays: docs/PATHMAP.md §7 step 7);
+   - delta Fixpoints, with the additivity of the plan's routines.
+   - Inlining every acyclic routine, as `lowerCalls` does by default, is exponential in the
+     translated programs. Their Iterations are chains of decoder routines, each calling the next
+     once per item, and puzzle15 in `fibonacci-unrolled` came to 915 MB of C++.
    - A call is inlined by one simultaneous, capture-avoiding substitution (`Subst.apply`), binding
-     parameters as `eval`'s `Call` does. MORKL's `Lower.inline`, which `inlineCalls` and
-     `lowerCalls` run, substitutes one parameter at a time. An argument that names a later
-     parameter is then substituted twice: for `f(q; s0, s1) = s0`, the call `f("a.b"; S"s1", X)`
-     becomes `X` instead of `S"s1"`. The replay of SpatialSoundnessHunt's random programs found
-     this (§6.1). A routine whose body has free names of its own is not inlined, since `eval`
-     leaves those unbound in a callee.
-3. **`transpile` builds the operation graph and `optimize` optimizes it** (MORKL.scala): loop
-   invariants are hoisted out of their loops (`push_out`) and common subexpressions are shared
-   (`optimize_sharing`), to a fixed point. `transpile` gains one opt-in case for this back-end:
-   `Fold`, a scope whose result node is `FoldStep(body, Singleton(update))`.
-4. **Each graph is emitted as C++**, a node's code written where the node is first needed, so a
+     parameters as `eval`'s `Call` does. MORKL's `Lower.inline` substituted one parameter at a time.
+     An argument that names a later parameter was then substituted twice: for `f(q; s0, s1) = s0`, the
+     call `f("a.b"; S"s1", X)` became `X` instead of `S"s1"`. The replay of SpatialSoundnessHunt's
+     random programs found this (§6.1), and `Lower.inline` now substitutes simultaneously. A routine
+     whose body has free names of its own is not inlined, since `eval` leaves those unbound in a callee.
+3. **Each graph is emitted as C++**, a node's code written where the node is first needed, so a
    node nothing reads costs nothing:
-   - **Loops.** An `Iteration` or `Fold` scope is a `for` over the arcs of its source, and a
-     `Fixpoint` is a `for (;;)` until the state id stops changing. Binders are plain locals: the
-     head is the arc's label and the group's rest is the arc's target, so binding it is free.
+   - **Loops.** An `Iteration` or `Fold` scope is a `for` over the arcs of its source. A `Fixpoint`
+     is a `for (;;)` until the state id stops changing; a `DeltaFixpoint` loops until the round adds
+     nothing, its step reading only the last round's new paths. Binders are plain locals: the head is
+     the arc's label and the group's rest is the arc's target, so binding it is free.
+   - **Filtered sources.** A loop over `x <| Y` or `x \| Y`, for a constant set `Y` of one-item paths,
+     runs over `x`'s arcs and skips the labels outside (or inside) `Y`. Neither operation is computed.
    - **Results built from arcs.** A loop whose body wraps its result in its own head (`Wrap(X, h)`,
      `h x X`) adds one arc per group. Heads arrive in order, so those arcs already form the result
      state; nothing is merged.
@@ -91,31 +99,26 @@ runs, not from the expression tree:
    - **Materialization only where it must happen:** a value used twice or inside a loop, a scope's
      result, a routine argument, `Range`'s operand, the right operand of a `Composition`, a loop's
      source.
-   - **Routines are C++ functions** with call tables, `eval`'s self-call short-cut included. The
-     short-cut is decided by the same syntactic test: the arguments are re-evaluated in the callee,
-     in order, and if each equals what was passed the body's left side is returned.
+   - **Routines are C++ functions.** A stationary self-call is `(<arguments equal parameters>) ?
+     kEmpty : rN(…)`, an O(1) test per argument, since equal stored spaces are one state.
    - **Deep nests are outlined.** When loops nest 20 deep in one function, the next loop becomes a
      function of its own. Its parameters are exactly the outer values it reads. A C++ compiler's
      time grows with the depth of a function's nested scopes. The bytes→bits(interned4) translation
      of the 15-puzzle nests about a thousand loops, and as one function it took GCC 5 minutes at
      `-O0` and over 40 at `-O2`. Outlined, it takes 81 s at `-O2`.
 
-**Tabling.** Evaluation is pure, since grounded functions are refused. Three kinds of result are
-therefore tabled by what they actually read:
-- **A group** of a loop inside a `Fixpoint` or a recursive routine, keyed by its head, its rest and
-  the outer values the loop reads. The next round of a fixpoint meets most groups again.
-- **A whole loop** nested inside another loop, keyed by its inputs and the outer values it reads.
-  This is the memo an inlined routine body had as a call.
-- **A routine call**, keyed by its arguments. A call still in progress is never in its table.
+**No tables.** The first versions tabled Iteration groups, whole nested loops and routine calls by what
+they read. The plan now saves that work in the front end: old paths through delta Fixpoints, a head's
+repeated work through tabling as a trie, a recursion's invariant work through static-argument
+hoisting. The store keeps its own memos of operations on stored states: a hash-consed store's
+computed table, not a cache of the program's results.
 
-Loop tables are keyed by the loop's **structure**, not its position. Copies of one loop therefore
-share a table: a routine's body, and the short-cut's re-evaluation of its arguments. `--no-memo`
-turns all tabling off.
-
-**No data in the code.** Path constants, literals and main's free refs and mentions are bound by
-position at run time (`K`, `L`, `R`, `M`). Programs that differ only in their constants share one
-compiled function, and a batch compiles each distinct program once. An unbound name, or an
-undefined routine, throws where evaluation reaches it, as in `eval`.
+**What the compiler knows is in the code.** Path constants are `static const zf::Path` definitions.
+Literal spaces are states of the evaluation's store, so they are built per evaluation, by the program's
+`init`, before the clock starts. A constant's singleton is a literal. `Range`'s bounds are normalized
+where they alone decide it (the operand, ∅, or `st.take(x, from, until)`). The only run-time inputs are
+main's free refs and mentions (`R`, `M`). An unbound name, or an undefined routine, throws where
+evaluation reaches it, as in `eval`.
 
 `FstBackend.Batch` compiles many programs into one binary, at `-O2`, and runs their cases from a
 data file. The binary links `libzippy_fst`, which contains OpenFst and Abseil statically.
@@ -232,11 +235,18 @@ java -Xss512M -cp "$(cat target/test-runtime/classpath.txt)" morkl.FstRun <cases
   bytes (recursive and unrolled), interned 4- and 1-byte ids, then bits→bytes, bits→symbols,
   bytes→bits and bytes→symbols on translated programs.
 
+The translations take the case's program after the plan's `simplify` has run on it at the symbol
+level (`Plan.simplifyProgram`). That is where a loop's head is one item, and a `TailsUnion` drops one
+(docs/PATHMAP.md §2). A loop whose body reads neither its head nor its rest, such as `simplify`'s guard,
+translates to one over the target's first items.
+`-Dzippy.translate.simplify=false` translates the program as captured.
+
 Options select targets, suites, executors and a sample of cases:
-- `--reps` repeats evaluations for timing.
+- `--reps` repeats evaluations for timing; the best, first, mean and standard deviation are reported.
 - `--jvm` times `eval`, `evalI` and `execZ` on the same cases.
 - `--opt` sets the generated code's optimization level (`-O2`).
-- `--runner` passes `--crosscheck`, `--lib` or `--no-memo` to the runners.
+- `--runner` passes `--crosscheck` or `--lib` to the runners.
+- `--backend plan` interprets each job's plan with `execT` instead of compiling it.
 - The cornerstones' code and timing cases come from `Test/runMain morkl.CornerstoneFst <dir>` (§6.3).
 
 ## 6. Results
@@ -252,6 +262,77 @@ All runs below are from `cpu-h4d-xlarge` compute nodes, on 2026-10-29:
 **"Before"** in the tables is this back-end's first version, measured the same way on the same
 workloads. It transpiled the expression tree: one memoised store operation per node, every binder
 body a function closed over an environment struct, and every Iteration body and call tabled.
+
+### 6.0 Without tables (2026-10-30)
+
+The back-end now compiles the shared plan (§2) and keeps no tables. These runs are from 2026-10-30, on the
+same node type and toolchains, with 5 repetitions per timing: the best, mean and standard deviation are
+recorded. §6.1–6.3 below are the tabled build of 2026-10-29, which the tables here compare with.
+docs/PATHMAP.md §6 has the same runs from the Rust back-end's side, and §7 the steps from one build to
+the other.
+
+**Every test and benchmark** (new captures of this tree), each case's value compared, encoded, with
+`eval`'s in every target, on the final build:
+
+| run | cases | evaluations | pass |
+| --- | ---: | ---: | ---: |
+| tests (`eval`), thirteen targets | 226,719 | 2,881,562 | 2,881,562 |
+| tests first seen by `evalI` or `execZ`, four targets | 334,006 | 1,336,024 | 1,336,024 |
+| benchmarks, thirteen targets | 533 | 6,921 | 6,921 |
+
+No evaluation failed. `lenprefix` refuses the cases that use `Range` or `Fold` (65,785 tests and 8
+benchmarks). The replays found five bugs in the plan and the code generators, each fixed with a test
+(docs/PATHMAP.md §6.1). One was here: literal spaces written into the code as one braced list of
+`zf::Path` objects took GCC 75 GB per batch. They are now plain label arrays (`LNd`, `LNe`), built by
+`init`.
+
+**The cornerstones**, every target, timed on an idle node: 18,818 ms in all thirteen targets. In the
+twelve targets the tabled build had (`lenprefix` replaced `interned1`), it is 18,418 ms, against 25,088
+ms with tables (1.36×). Per stone and target, the tabled time over today's:
+
+| stone | symbols | fibonacci | cstring | interned4 | fibonacci-unrolled | cstring-unrolled | bytes→bits(cstring) | bytes→bits(interned4) | all twelve |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| aunt | 1.0× | 1.8× | 1.6× | 0.98× | 1.5× | 1.5× | 1.4× | 0.92× | 1.4× |
+| datalog-sn | 1.2× | 1.4× | 1.3× | 1.1× | 1.1× | 1.2× | 1.5× | 1.3× | 1.3× |
+| gol | 0.80× | 1.1× | 0.94× | 0.77× | 0.95× | 0.93× | 1.5× | 1.0× | 1.1× |
+| puzzle15 | 1.1× | 2.0× | 0.72× | 1.2× | 1.7× | 2.1× | 1.2× | 1.3× | 1.4× |
+| temperature | 0.88× | 0.92× | 0.88× | 0.84× | 0.92× | 0.88× | 0.89× | 0.89× | 0.90× |
+| nqueens | 1.0× | 0.63× | 0.44× | 1.3× | 0.25× | 0.81× | 0.83× | 2.3× | 0.89× |
+| puzzle3-full | 0.92× | 0.86× | 0.39× | 1.2× | 0.78× | 0.94× | 0.73× | 2.3× | 1.2× |
+| scc | 1.8× | 2.0× | 1.9× | 1.8× | 1.6× | 1.7× | 2.3× | 2.1× | 2.0× |
+
+The tables' repeated work is now the front end's: delta Fixpoints, trie tables and static-argument
+hoisting, out of recursions and up chains of routines. scc and datalog-sn are faster without tables,
+which mostly cost their keys. The bit-level and unrolled translations gain too. n-queens and
+puzzle3-full lose where a head is decoded by routines (`cstring`, `fibonacci-unrolled`): tabling as a
+trie cannot see the head there (docs/PATHMAP.md §8).
+
+**The benchmarks** (docs/PATHMAP.md §6.2 has every suite), timed on an idle node, best of 5, in ms:
+
+| target | C++ | C++, tables | Rust | Rust, tables |
+| --- | ---: | ---: | ---: | ---: |
+| symbols (526 workloads) | 117.9 | 114.0 | 97.8 | 86.4 |
+| interned4 (533) | 405.1 | 383.5 | 147.6 | 152.4 |
+| cstring (533) | 222.0 | 180.9 | 353.0 | 288.6 |
+| lenprefix (525) | 639.0 | — | 220.1 | — |
+| small suites, symbols (17,176) | 16.2 | 18.1 | 20.5 | 24.0 |
+| small suites, cstring (17,176) | 37.1 | 63.2 | 59.6 | 133.1 |
+
+Without tables the large suites are 5–20% slower, most in TrieBench, GraphBench and SCOptBench
+(not yet profiled). The microsecond workloads are faster without the cost of keys.
+
+**PathMap's OEIS benchmark** (docs/PATHMAP.md §6.4 has the programs and both back-ends). All its
+evaluations agree with `eval` in the four targets run. Best of 5, in ms:
+
+| stage | symbols | lenprefix | interned4 | cstring |
+| --- | ---: | ---: | ---: | ---: |
+| inputs (the sequences, built through the store) | 3,265 | 11,697 | 15,605 | 19,824 |
+| drophead | 802 | 17,923 | 2,437 | 6,582 |
+| query | 0.110 | 0.108 | 0.190 | 0.139 |
+
+In symbols, a number is one label, and the drophead (0.80 s) is faster than PathMap's own oeis.rs
+(1.14 s). In the byte targets each `TailsUnion` of the translation's chain is a materialization
+through the store, and it is the slowest of the measured implementations.
 
 ### 6.1 Every test on the back-end
 
@@ -497,17 +578,20 @@ algorithms, and the code sizes.
   matching the JVM benchmarks' resident inputs. Compilation is reported separately, and it is
   substantial: tens of CPU-hours for a whole test run's programs.
 - **The graph optimizer is budgeted.** `optimize` stops after 3 s per graph, and `lowerCalls`'
-  inlining after 3 s per program (`-Dzippy.fst.optimizeMillis`). A program that reaches the budget,
+  inlining after 3 s per program (`-Dzippy.plan.optimizeMillis`). A program that reaches the budget,
   such as the 15-puzzle in bytes→bits(interned4), can come out slightly differently between runs.
   Every version is correct, since each pass preserves meaning.
-- **Hoisting can evaluate more than `eval` does.** The optimizer hoists loop-invariant work out of
-  loops, so it runs once even when the loop's source is empty. A hoisted subterm that errors, or
-  never terminates, then does so where `eval` would not have reached it.
+- **Hoisting can evaluate more than `eval` does.** The plan's trie tables and static-argument
+  hoisting move work out of loops and recursions, so it runs once even when the loop's source is
+  empty. A hoisted subterm that errors, or never terminates, then does so where `eval` would not have
+  reached it. What the optimizer hoists out of loops that read it only behind a selective guard (a loop
+  that runs at most once, a test of `x <| Y`) is lazy (`Plan.lazyNodes`, PATHMAP.md §2 step 5):
+  computed the first time it is needed, by a lambda into a `zf::kUnset` memo.
 - **bytes→bits(cstring) did not get faster.** It is level with the previous back-end in total, and
   0.64–0.92× of it on the cornerstones gol, n-queens and puzzle3-full.
-- **`Lower.inline` substitutes one parameter at a time.** It is used by `inlineCalls`, `lowerCalls`
-  and `Routine.optimized`, and it is wrong when an argument names a later parameter (§2). This
-  back-end inlines through `Subst` instead. The shared function is unchanged.
+- **Tables over decoded heads.** Where a translation decodes a head with routines (`cstring`, and
+  `fibonacci-unrolled`'s shared decoders), tabling as a trie cannot see the head, and n-queens'
+  `aoe` is computed per placement: 2–4× slower than with the old tables (§6.0).
 - **Coverage of a test run** is that of the capture: every evaluation by `eval`, `evalI` and `execZ`,
   except those of programs with grounded functions. The op-graph executors (`exec`, `execT`) run a
   compiled graph, not a `Space`, and are not hooked; the suites compare them with `eval` on the same

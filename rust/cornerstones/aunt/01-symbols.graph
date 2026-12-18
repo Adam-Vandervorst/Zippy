@@ -1,5 +1,5 @@
 # cornerstone aunt, target symbols: the optimized operation graph of each compiled routine
-== #main(family, people)
+== #main
 Routine[#main](): space
 0 ExtractSpaceMention[family](): space
 1 ExtractSpaceMention[people](): space

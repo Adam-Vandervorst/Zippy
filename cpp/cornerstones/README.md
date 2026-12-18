@@ -30,13 +30,14 @@ Every stone directory has four files per target, numbered in FstRun's target ord
     enclosing scope.
   - An indented block is a loop's scope: `Iteration`, `Fold` or `Fixpoint`.
 - **`NN-<target>.cc`** is one standalone translation unit: the compiled program in `namespace p0`, its
-  `Program` entry and a `main` that calls the runner. The header comment lists the inputs, each
-  `K[i]`, `L[i]`, `R[i]` and `M[i]` with its size, and the size of `eval`'s value.
+  `Program` entry and a `main` that calls the runner. Constants and literals are in the code; the
+  header comment lists main's free refs and mentions and gives the size of `eval`'s value.
 - **`NN-<target>.dat`** holds those inputs in the target's labels. It is a `C <id> <program> <repetitions>`
-  line, then `K`/`L`/`R`/`M` lines, then `E`.
+  line, then `R`/`M` lines, then `E`.
 
 [index.tsv](index.tsv) has one row per `.cc`: lines, bytes, routine functions, loops,
-materializations, graph nodes and the program key. Files with the same key hold the same code.
+materializations, graph nodes, path constants, literals, mentions, the value's size and the program
+key. Files with the same key hold the same code.
 
 To build and run one, against the runtime built as in docs/FST.md §5:
 
@@ -48,25 +49,28 @@ c++ -std=c++17 -O2 -I cpp cpp/cornerstones/aunt/01-symbols.cc -L "$ZIPPY_FST" -l
 /tmp/aunt cpp/cornerstones/aunt/01-symbols.dat
 ```
 
-The runner prints `C <id> ok <paths> <best ns> <first ns> <states>` and then the value's paths in
-labels. It also takes `--crosscheck`, `--lib`, `--no-memo` and `--counts`.
+The runner prints `C <id> ok <paths> <best ns> <first ns> <states> <mean ns> <sd ns>` and then the
+value's paths in labels. It also takes `--crosscheck`, `--lib` and `--counts`.
 
 ## Reading the C++
 
 [aunt/01-symbols.cc](aunt/01-symbols.cc) shows nearly everything in 20 lines. This is its `run`:
 
 ```cpp
-const zf::S s7 = st.unwrap(M[1], K[0]);            // family/parent, hoisted out of the loop
-const zf::S s8 = st.unwrap(M[1], K[1]);            // family/child
-const zf::S s12 = st.unwrap(M[1], K[2]);           // family/female
+static const zf::Path K0{12};                       // the constants: "parent", "child", "female", "Aunt"
+…
+const zf::S s7 = st.unwrap(M[1], K0);               // family/parent, hoisted out of the loop
+const zf::S s8 = st.unwrap(M[1], K1);               // family/child
+const zf::S s12 = st.unwrap(M[1], K2);              // family/female
 zf::S s1;
 {
   zf::Acc acc5(st);
   for (zf::Arcs it2(st, M[0]); it2.next();) {       // people.iter(person, _, …)
+    rt.tick();
     const zf::Label h3 = it2.label;                 // the head: an arc's label
     const zf::S t4 = it2.target;                    // the rest: the arc's target, bound for free
     const zf::Path hp9 = zf::Path::one(h3);
-    const zf::Path p10 = zf::Path::cat(K[1], hp9);
+    const zf::Path p10 = zf::Path::cat(K1, hp9);
     const zf::S s11 = st.unwrap(M[1], p10);         // family/child/person
     const zf::S r6 = zf::mat(st, zf::inter(zf::sub(zf::tails_union(st, zf::res(st, zf::base(s7),
         zf::tails_union(st, zf::res(st, zf::base(s8), zf::base(s11))))), zf::base(s11)), zf::base(s12)));
@@ -74,7 +78,7 @@ zf::S s1;
   }
   s1 = acc5.done();
 }
-return zf::mat(st, zf::wrap(zf::base(s1), K[3]));   // "Aunt" x …
+return zf::mat(st, zf::wrap(zf::base(s1), K3));     // "Aunt" x …
 ```
 
 - **Values.** `zf::S` is a stored space, a state id of the shared minimal automaton; `zf::kEmpty` is ∅.
@@ -88,55 +92,184 @@ return zf::mat(st, zf::wrap(zf::base(s1), K[3]));   // "Aunt" x …
   walk with no intermediate store.
 - **Loops.** An Iteration is a `for` over `zf::Arcs`, the sorted arcs of its stored source.
   `zf::Acc` unions the group results. `acc.arc(h, x)` is the shortcut for a body that wraps its result
-  in its own head. A `Fixpoint` is a `for (;;)` that breaks when `st.uni(cur, step)` gives `cur`
-  back: equal spaces are equal ids. A `Fold` is a `for` with a `zf::Path` accumulator.
-- **Tables.** `zf::Key k(…); … if (!rt.look(k, r)) { …; rt.keep(k, r); }` tables a result by what it
-  reads. Three things are tabled:
-  - a loop's groups inside a Fixpoint or a recursive routine;
-  - a whole loop nested inside another loop;
-  - a routine call (the `zf::Key k(-n)` at the top of `rN`).
-
-  The two numbers that open a loop's key are its structural hash, so identical loops share one table.
+  in its own head. `if (!(it.label == l)) continue;` filters the heads of a source restricted or
+  raffinated by constant heads. A `Fixpoint` is a `for (;;)` that breaks when `st.uni(cur, step)` gives
+  `cur` back: equal spaces are equal ids. A delta Fixpoint breaks when a round's `delta` is `zf::kEmpty`. A `Fold` is
+  a `for` with a `zf::Path` accumulator.
 - **Routines.** `static zf::S rN(zf::Rt& rt, const zf::Path& a…, zf::S b…)` is a routine that stays a
-  function, because it is recursive or called inside a loop. `rNs` is `eval`'s self-call short-cut:
-  it re-evaluates the arguments in order and returns the body's left side when they come back
-  unchanged (see [datalog-sn/01-symbols.cc](datalog-sn/01-symbols.cc)). Small routines called outside
-  loops are inlined into the graph before it is optimized.
+  function, because it is recursive or too large to inline where it is called from several places. A
+  stationary self-call is `(<arguments == parameters>) ? zf::kEmpty : rN(…)` (see
+  [datalog-sn/01-symbols.cc](datalog-sn/01-symbols.cc)).
 - **Outlined loops.** `static zf::S fN(zf::Rt& rt, …)` is a loop nested 20 deep, made a function of its
   own; its parameters are the outer values it reads. Only puzzle15 and the bit-level translations
   nest that deep.
-- **Inputs.** `run(rt)` is `main`. `M[i]` (spaces), `R[i]` (paths), `K[i]` (path constants) and
-  `L[i]` (literal spaces) are built by the runner before the clock starts. They are numbered in the
-  order the code first reads them; above, `people` is `M[0]` and `family` is `M[1]`.
+- **Inputs.** `run(rt)` is `main`. `M[i]` (spaces) and `R[i]` (paths) are main's free names, built by
+  the runner before the clock starts, and numbered in the order the code first reads them; above,
+  `people` is `M[0]` and `family` is `M[1]`. Path constants are `static const zf::Path Kn`, and literal
+  spaces `static zf::S Ln`, built by `init` in the evaluation's store before the clock starts.
 
-**Targets with the same code.** Within each stone, the 13 targets compile to 8 distinct programs. The
+**Targets with the same code.** Within each stone, the 13 targets compile to at most 10 distinct
+programs (gol and scc to 9, since `lenprefix` refuses them). The
 item-for-item translations give the same code as their source, and only the `.dat` changes:
-- `interned1` gives the `symbols` code;
-- bits→bytes, bits→symbols and their composite give the `fibonacci` code;
-- bytes→symbols gives the `cstring` code.
+- bits→bytes, bits→symbols and their composite give the `fibonacci` code.
 
-temperature has no binders, so all 13 of its files hold one program.
+bytes→symbols(cstring) has the `cstring` code with other constants: its labels are symbol ranks, not
+bytes, and constants are in the code.
+
+temperature has no binders, so its code differs only by its constants' labels: 8 distinct programs.
+In datalog-sn, whose constants are the same either way, bytes→symbols(cstring) gives the `cstring` code.
 
 ## Code size
 
-The lines (and size) of each stone's C++ in the eight targets whose code differs:
+The lines (and size) of each stone's C++ in eight of the targets:
 
-| stone | symbols | fibonacci | fibonacci unrolled | cstring | cstring unrolled | interned4 | bytes→bits(cstring) | bytes→bits(interned4) | distinct programs |
+| stone | symbols | fibonacci | fibonacci-unrolled | cstring | cstring-unrolled | interned4 | lenprefix | bytes→bits(interned4) | distinct programs |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aunt | 26 (0.9 KB) | 279 (8 KB) | 994 (29 KB) | 156 (4 KB) | 615 (18 KB) | 95 (3 KB) | 912 (40 KB) | 768 (42 KB) | 8 |
-| datalog-sn | 117 (3 KB) | 249 (7 KB) | 512 (14 KB) | 162 (5 KB) | 220 (6 KB) | 390 (14 KB) | 659 (25 KB) | 3,060 (175 KB) | 8 |
-| gol | 204 (7 KB) | 997 (29 KB) | 3,061 (94 KB) | 578 (17 KB) | 1,686 (52 KB) | 771 (37 KB) | 3,224 (139 KB) | 6,293 (354 KB) | 8 |
-| puzzle15 | 5,259 (307 KB) | 34,607 (1,258 KB) | 185,374 (6,823 KB) | 20,619 (765 KB) | 57,254 (2,119 KB) | 21,593 (1,238 KB) | 118,346 (4,866 KB) | 178,568 (10,464 KB) | 8 |
-| temperature | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 8 (0.3 KB) | 1 |
-| nqueens | 229 (8 KB) | 1,476 (44 KB) | 4,786 (150 KB) | 869 (27 KB) | 1,048 (33 KB) | 919 (43 KB) | 4,719 (201 KB) | 7,709 (431 KB) | 8 |
-| puzzle3-full | 865 (46 KB) | 2,882 (88 KB) | 10,273 (324 KB) | 1,680 (53 KB) | 3,332 (105 KB) | 3,276 (176 KB) | 9,107 (382 KB) | 26,443 (1,558 KB) | 8 |
+| aunt | 30 (1.0 KB) | 153 (5 KB) | 888 (32 KB) | 83 (3 KB) | 357 (15 KB) | 73 (3 KB) | 440 (16 KB) | 471 (27 KB) | 10 |
+| datalog-sn | 29 (1.0 KB) | 160 (5 KB) | 331 (10 KB) | 90 (3 KB) | 151 (5 KB) | 73 (3 KB) | 67 (2 KB) | 471 (26 KB) | 9 |
+| gol | 139 (5 KB) | 466 (16 KB) | 1,830 (64 KB) | 255 (9 KB) | 882 (36 KB) | 391 (18 KB) | — | 2,797 (159 KB) | 9 |
+| puzzle15 | 4,260 (246 KB) | 18,486 (767 KB) | 144,575 (5,839 KB) | 9,736 (416 KB) | 66,384 (2,997 KB) | 15,529 (912 KB) | 88,085 (3,708 KB) | 121,043 (7,193 KB) | 10 |
+| temperature | 16 (0.5 KB) | 16 (0.6 KB) | 16 (0.6 KB) | 16 (0.6 KB) | 16 (0.6 KB) | 16 (0.6 KB) | 16 (0.6 KB) | 16 (1 KB) | 8 |
+| nqueens | 331 (12 KB) | 840 (31 KB) | 3,460 (127 KB) | 454 (17 KB) | 710 (26 KB) | 1,049 (51 KB) | 798 (29 KB) | 6,576 (385 KB) | 10 |
+| puzzle3-full | 413 (20 KB) | 1,781 (58 KB) | 7,719 (273 KB) | 941 (32 KB) | 2,828 (108 KB) | 1,428 (73 KB) | 3,212 (119 KB) | 10,636 (623 KB) | 10 |
+| scc | 91 (3 KB) | 462 (14 KB) | 2,591 (94 KB) | 252 (8 KB) | 742 (27 KB) | 325 (12 KB) | — | 2,321 (128 KB) | 9 |
 
-The old back-end, which lifted every binder body into a function closed over a struct of every outer
-value it read, came to 115 MB here. Its largest file was the 15-puzzle's bytes→bits(interned4), at
-84 MB. The same program is now 10.7 MB: about a thousand nested loops, outlined every 20 levels.
-A quarter of it (2.7 MB) is the table keys of loops nested inside loops.
+31.6 MB in all (32.2 MB before hoisted values were sunk or computed on first use, 2026-11-16). The old back-end, which lifted every binder body into a function closed over a struct
+of every outer value it read, came to 115 MB here. Its largest file was the 15-puzzle's
+bytes→bits(interned4), at 84 MB. The same program is now 7.0 MB: about a thousand nested loops,
+outlined every 20 levels (10.7 MB with tables, whose keys were a quarter of it).
 
 ## Benchmarks
+
+### Guards that ask no order, hoisted values where they are needed (2026-11-16)
+
+The pass before a translation runs on every program again: its guards ask only whether a source has a
+group, not for an order a translation does not keep. The optimizer sinks what only loops that run at
+most once read into them, and a hoisted value that the loops read only behind a selective guard (a
+loop over `x <| Y`, a test of one) is computed on first use, by a lambda into a `zf::kUnset` memo. A
+wrap's composite operand is stored first (docs/PATHMAP.md §2 step 5, §7 step 9). The same 26
+workloads, best of 5 on the idle node, one build after the other ("before" is the build of 2026-11-11,
+which step 8 left as it was): all 330 evaluations pass.
+
+| target | workloads | before | now | before / now (total) | (per workload) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| symbols | 26 | 101.1 | 104.9 | 0.96× | 1.08× |
+| fibonacci | 26 | 883.3 | 694.5 | 1.3× | 1.4× |
+| fibonacci-unrolled | 26 | 817.6 | 716.8 | 1.1× | 1.3× |
+| cstring | 26 | 317.8 | 214.0 | 1.5× | 1.3× |
+| cstring-unrolled | 26 | 211.1 | 195.9 | 1.08× | 1.2× |
+| interned4 | 26 | 411.1 | 415.6 | 0.99× | 1.2× |
+| lenprefix | 18 | 297.7 | 265.2 | 1.1× | 1.2× |
+| bits→bytes(fibonacci) | 26 | 880.4 | 678.1 | 1.3× | 1.4× |
+| bits→symbols(fibonacci) | 26 | 882.2 | 681.4 | 1.3× | 1.4× |
+| bytes→symbols(bits→bytes(fibonacci)) | 26 | 884.5 | 679.7 | 1.3× | 1.4× |
+| bytes→bits(cstring) | 26 | 3,002 | 2,269 | 1.3× | 1.3× |
+| bytes→symbols(cstring) | 26 | 326.1 | 229.9 | 1.4× | 1.3× |
+| bytes→bits(interned4) | 26 | 4,814 | 4,653 | 1.03× | 1.1× |
+| **all** | 330 | 13,828 | 11,799 | 1.2× | 1.3× |
+
+| stone | workloads | before | now | before / now (total) | (per workload) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| aunt | 39 | 333.7 | 243.1 | 1.4× | 1.3× |
+| datalog-sn | 39 | 41.3 | 35.4 | 1.2× | 1.1× |
+| gol | 48 | 53.9 | 34.6 | 1.6× | 1.6× |
+| puzzle15 | 39 | 12,150 | 10,709 | 1.1× | 1.2× |
+| temperature | 52 | 0.295 | 0.288 | 1.02× | 1.06× |
+| nqueens | 39 | 739.7 | 343.2 | 2.2× | 1.8× |
+| puzzle3-full | 26 | 429.1 | 357.6 | 1.2× | 1.3× |
+| scc | 48 | 80.4 | 75.1 | 1.07× | 1.09× |
+| **all** | 330 | 13,828 | 11,799 | 1.2× | 1.3× |
+
+In total 1.17× faster, and 1.28× per workload. n-queens gains 2.2×, gol 1.6×, aunt 1.4× (its
+fibonacci 1.29×, from the stored wrap operand). A workload is timed in a runner with other programs
+of its target, so its time depends on what shares the process: the rows that read slower here
+(puzzle15's symbols and interned4) time the same as before alone, and puzzle15's fibonacci-unrolled
+is 3% faster alone (607 → 589 ms at layer 8). puzzle3-full at 2x3 in `lenprefix` and
+`cstring-unrolled` is 9% and 3% slower alone: the pass, which now runs on them, makes them build more
+states.
+
+### Loop invariants moved, tests, distributivity (2026-11-11)
+
+The shared front end now moves loop invariants, makes the loops they leave tests, and distributes
+concatenation over union (docs/PATHMAP.md §2 step 5, §7 step 7). The C++ compiles a test to
+`zf::has_groups`, `zf::has_depth` or (over a filtered source) `zf::has_depth_in`, and `test · y` to
+`y` in a branch. The same 26 workloads, best of 5 on an idle `cpu-h4d-xlarge` node, one build after
+the other ("before" is the build of 2026-11-02): all 330 evaluations pass.
+
+| target | workloads | before | now | before / now (total) | (per workload) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| symbols | 26 | 107.7 | 100.2 | 1.08× | 1.1× |
+| fibonacci | 26 | 893.5 | 892.6 | 1.00× | 0.99× |
+| fibonacci-unrolled | 26 | 897.6 | 815.5 | 1.1× | 0.99× |
+| cstring | 26 | 589.0 | 315.5 | 1.9× | 1.2× |
+| cstring-unrolled | 26 | 220.5 | 209.9 | 1.05× | 1.05× |
+| interned4 | 26 | 410.6 | 413.1 | 0.99× | 1.1× |
+| lenprefix | 18 | 375.8 | 296.7 | 1.3× | 1.2× |
+| bits→bytes(fibonacci) | 26 | 888.0 | 884.8 | 1.00× | 0.99× |
+| bits→symbols(fibonacci) | 26 | 887.1 | 889.7 | 1.00× | 0.99× |
+| bytes→symbols(bits→bytes(fibonacci)) | 26 | 890.7 | 888.5 | 1.00× | 0.99× |
+| bytes→bits(cstring) | 26 | 5,779 | 3,026 | 1.9× | 1.2× |
+| bytes→symbols(cstring) | 26 | 628.5 | 324.6 | 1.9× | 1.2× |
+| bytes→bits(interned4) | 26 | 5,075 | 4,814 | 1.05× | 1.2× |
+| **all** | 330 | 17,643 | 13,871 | 1.3× | 1.09× |
+
+| stone | workloads | before | now | before / now (total) | (per workload) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| aunt | 39 | 296.1 | 332.1 | 0.89× | 0.87× |
+| datalog-sn | 39 | 40.9 | 41.2 | 0.99× | 0.97× |
+| gol | 48 | 95.1 | 53.5 | 1.8× | 1.6× |
+| puzzle15 | 39 | 15,734 | 12,193 | 1.3× | 1.2× |
+| temperature | 52 | 0.294 | 0.298 | 0.99× | 0.98× |
+| nqueens | 39 | 874.1 | 741.8 | 1.2× | 1.2× |
+| puzzle3-full | 26 | 523.9 | 429.4 | 1.2× | 1.1× |
+| scc | 48 | 78.4 | 80.5 | 0.97× | 0.97× |
+| **all** | 330 | 17,643 | 13,871 | 1.3× | 1.09× |
+
+In total 1.27× faster, and 1.09× per workload. The cstring targets gain 1.9×: their decoders' end of
+symbol is one test where it was a loop over the terminator's bits. gol gains 1.8×: its neighbourhood,
+a union of nine concatenations, is one concatenation of two unions. aunt is 0.89×, mostly noise (its
+symbols and interned4 code are byte-identical); its fibonacci is 12% slower for real, where a wrap
+of a fused view is materialized as one (docs/PATHMAP.md §8).
+
+### Without tables (2026-10-30)
+
+The back-end compiles the shared plan and keeps no tables (docs/FST.md §6.0). The 26 workloads of
+docs/PATHMAP.md §6.3 (these seven stones and scc), best of 5 on an idle `cpu-h4d-xlarge` node: all
+330 evaluations pass. `lenprefix` refuses gol and scc, which use `Range`. Per target, summed, against
+the tabled build below (on the workloads both ran):
+
+| target | workloads | now (ms) | tabled (ms) | tabled / now |
+| --- | ---: | ---: | ---: | ---: |
+| symbols | 26 | 108.9 | 115.2 | 1.1× |
+| fibonacci | 26 | 922.8 | 1,663.1 | 1.8× |
+| fibonacci-unrolled | 26 | 1,225.5 | 1,772.5 | 1.4× |
+| cstring | 26 | 640.1 | 451.9 | 0.71× |
+| cstring-unrolled | 26 | 254.7 | 490.5 | 1.9× |
+| interned4 | 26 | 445.2 | 527.7 | 1.2× |
+| lenprefix | 18 | 402.7 | — | — |
+| bits→bytes(fibonacci) | 26 | 924.8 | 1,680.9 | 1.8× |
+| bits→symbols(fibonacci) | 26 | 895.5 | 1,685.2 | 1.9× |
+| bytes→symbols(bits→bytes(fibonacci)) | 26 | 921.8 | 1,680.9 | 1.8× |
+| bytes→bits(cstring) | 26 | 6,210.8 | 7,416.5 | 1.2× |
+| bytes→symbols(cstring) | 26 | 647.8 | 450.5 | 0.70× |
+| bytes→bits(interned4) | 26 | 5,219.7 | 7,153.2 | 1.4× |
+
+Per stone and target, the tabled time over today's:
+
+| stone | symbols | fibonacci | cstring | interned4 | fibonacci-unrolled | cstring-unrolled | bytes→bits(cstring) | bytes→bits(interned4) | all twelve |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| aunt | 1.0× | 1.8× | 1.6× | 0.98× | 1.5× | 1.5× | 1.4× | 0.92× | 1.4× |
+| datalog-sn | 1.2× | 1.4× | 1.3× | 1.1× | 1.1× | 1.2× | 1.5× | 1.3× | 1.3× |
+| gol | 0.80× | 1.1× | 0.94× | 0.77× | 0.95× | 0.93× | 1.5× | 1.0× | 1.1× |
+| puzzle15 | 1.1× | 2.0× | 0.72× | 1.2× | 1.7× | 2.1× | 1.2× | 1.3× | 1.4× |
+| temperature | 0.88× | 0.92× | 0.88× | 0.84× | 0.92× | 0.88× | 0.89× | 0.89× | 0.90× |
+| nqueens | 1.0× | 0.63× | 0.44× | 1.3× | 0.25× | 0.81× | 0.83× | 2.3× | 0.89× |
+| puzzle3-full | 0.92× | 0.86× | 0.39× | 1.2× | 0.78× | 0.94× | 0.73× | 2.3× | 1.2× |
+| scc | 1.8× | 2.0× | 1.9× | 1.8× | 1.6× | 1.7× | 2.3× | 2.1× | 2.0× |
+
+The sections below are the tabled build of 2026-10-29.
+
+### The tabled build (2026-10-29)
 
 The seven stones at the pipeline's size, and each program again on larger inputs:
 - **aunt:** random genealogies of 200 and 1,000 people;
@@ -159,7 +292,7 @@ reference value.
 - **Before:** the previous, tree-walking back-end (memoised store operations, one function per binder
   body), measured the same way on the same workloads.
 
-### Against the previous back-end and the JVM executors
+#### Against the previous back-end and the JVM executors
 
 Times are in milliseconds, in the symbols dialect:
 
@@ -219,7 +352,7 @@ on gol, n-queens, puzzle3-full and the 15-puzzle's smaller sizes, and faster on 
 the only cases slower than before are aunt in bytes→bits(interned4), at 0.85–0.91×, and a few
 sub-microsecond temperature cases.
 
-### Tabling and OpenFst's algorithms
+#### Tabling and OpenFst's algorithms
 
 The same workloads untabled (`--no-memo`) and materialized with OpenFst's own algorithms (`--lib`):
 
@@ -256,7 +389,7 @@ OpenFst's algorithms by `fst::Equivalent`. No evaluation disagrees. There were t
   layer 8 in seven bit- and byte-level targets, puzzle15's layer 4 and n-queens n=8 in
   bytes→bits(interned4).
 
-### C++ in each target
+#### C++ in each target
 
 Times are in ms, with each target's ratio to symbols:
 
@@ -286,7 +419,6 @@ Times are in ms, with each target's ratio to symbols:
 | puzzle3-full | 2x3 | 4.246 | 25.3 (6.0×) | 21.9 (5.1×) | 10.2 (2.4×) | 8.709 (2.1×) | 17.6 (4.2×) | 144.2 (34.0×) | 346.5 (81.6×) |
 
 The five targets not shown run the same code as one above, on isomorphic stores, and time the same
-within noise:
-- `interned1` runs the `symbols` code;
+within noise (`interned1`, since replaced by `lenprefix`, ran the `symbols` code):
 - `bits→bytes`, `bits→symbols` and `bytes→symbols(bits→bytes)` run the `fibonacci` code;
 - `bytes→symbols(cstring)` runs the `cstring` code.

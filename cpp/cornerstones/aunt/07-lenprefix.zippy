@@ -1,0 +1,26 @@
+# cornerstone aunt, target lenprefix (bytes dialect)
+# the aunts of every person in a family (AuntQuery), one routine body over two input spaces
+
+§iter0.body(P"person"; S"§r0", S"family") = (P"person" x ((§tails∪0(; (S"family"("06.70.61.72.65.6e.74") <| §tails∪0(; (S"family"("05.63.68.69.6c.64") <| S"family"("05.63.68.69.6c.64" x P"person"))))) \ S"family"("05.63.68.69.6c.64" x P"person")) /\ S"family"("06.66.65.6d.61.6c.65")))
+
+§iter0.q0(P"§acc0"; S"§s1", S"family") = (((((((S"§s1" <| Singleton("00")).iter(P"_", S"§r1", §iter0.body(P"§acc0" x "00"; S"§r1", S"family")) \/ (S"§s1" <| Singleton("01")).iter(P"_", S"§r2", §iter0.q1(P"§acc0" x "01"; S"§r2", S"family"))) \/ (S"§s1" <| Singleton("02")).iter(P"_", S"§r3", §iter0.q2(P"§acc0" x "02"; S"§r3", S"family"))) \/ (S"§s1" <| Singleton("03")).iter(P"_", S"§r4", §iter0.q3(P"§acc0" x "03"; S"§r4", S"family"))) \/ (S"§s1" <| Singleton("04")).iter(P"_", S"§r5", §iter0.q4(P"§acc0" x "04"; S"§r5", S"family"))) \/ (S"§s1" <| Singleton("05")).iter(P"_", S"§r6", §iter0.q5(P"§acc0" x "05"; S"§r6", S"family"))) \/ (S"§s1" <| Singleton("06")).iter(P"_", S"§r7", §iter0.q6(P"§acc0" x "06"; S"§r7", S"family")))
+
+§iter0.q1(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b0", S"§r8", §iter0.body(P"§acc0" x P"§b0"; S"§r8", S"family"))
+
+§iter0.q2(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b1", S"§r9", §iter0.q1(P"§acc0" x P"§b1"; S"§r9", S"family"))
+
+§iter0.q3(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b2", S"§r10", §iter0.q2(P"§acc0" x P"§b2"; S"§r10", S"family"))
+
+§iter0.q4(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b3", S"§r11", §iter0.q3(P"§acc0" x P"§b3"; S"§r11", S"family"))
+
+§iter0.q5(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b4", S"§r12", §iter0.q4(P"§acc0" x P"§b4"; S"§r12", S"family"))
+
+§iter0.q6(P"§acc0"; S"§s1", S"family") = S"§s1".iter(P"§b5", S"§r13", §iter0.q5(P"§acc0" x P"§b5"; S"§r13", S"family"))
+
+§tails∪0(; S"§s0") = (TailsUnion((TailsUnion((TailsUnion((TailsUnion((TailsUnion((TailsUnion(S"§s0"("06")) \/ S"§s0"("05"))) \/ S"§s0"("04"))) \/ S"§s0"("03"))) \/ S"§s0"("02"))) \/ S"§s0"("01"))) \/ S"§s0"("00"))
+
+main = ("04.41.75.6e.74" x §iter0.q0("ε"; S"people", S"family"))
+
+# S"family": 26 paths
+# S"people": 7 paths
+# value: 3 paths

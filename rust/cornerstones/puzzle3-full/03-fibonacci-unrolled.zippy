@@ -1,7 +1,7 @@
 # cornerstone puzzle3-full, target fibonacci-unrolled (bits dialect)
 # the 2x2 sliding puzzle's reachable space: an unbounded Fixpoint of union and one expansion
 
-§iter0.body(P"d"; S"§r0", S"ass") = (((((Singleton(P"d") /\ Singleton("011")) x ((S"ass"("10011") x S"ass"("1011")) x S"ass"("11"))) \/ ((Singleton(P"d") /\ Singleton("10011")) x ((S"ass"("011") x S"ass"("1011")) x S"ass"("11")))) \/ ((Singleton(P"d") /\ Singleton("1011")) x ((S"ass"("011") x S"ass"("10011")) x S"ass"("11")))) \/ ((Singleton(P"d") /\ Singleton("11")) x ((S"ass"("011") x S"ass"("10011")) x S"ass"("1011"))))
+§iter0.body(P"d"; S"§r0", S"ass") = (((((Singleton(P"d") /\ Literal("011")) x ((S"ass"("10011") x S"ass"("1011")) x S"ass"("11"))) \/ ((Singleton(P"d") /\ Literal("10011")) x ((S"ass"("011") x S"ass"("1011")) x S"ass"("11")))) \/ ((Singleton(P"d") /\ Literal("1011")) x ((S"ass"("011") x S"ass"("10011")) x S"ass"("11")))) \/ ((Singleton(P"d") /\ Literal("11")) x ((S"ass"("011") x S"ass"("10011")) x S"ass"("1011"))))
 
 §iter0.q0.d0(P"§acc0"; S"§s0", S"ass") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r1", §iter0.q0.d1(P"§acc0" x "0"; S"§r1", S"ass")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r2", §iter0.q1.d1(P"§acc0" x "1"; S"§r2", S"ass")))
 
@@ -45,29 +45,29 @@
 
 §iter1.q1.d5(P"§acc1"; S"§s1") = (S"§s1" <| Singleton("1")).iter(P"_", S"§r41", §iter1.body(P"§acc1" x "1"; S"§r41"))
 
-§iter10.body(P"~p5", P"~p3", P"~p4"; S"§r223") = (((Singleton("1001101011") \/ ("011" x Singleton(P"~p3"))) \/ ("1011" x Singleton(P"~p4"))) \/ ("11" x Singleton(P"~p5")))
+§iter10.body(P"~p5"; S"§r223") = Singleton("11" x P"~p5")
 
-§iter10.q0.d0(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r224", §iter10.q0.d1(P"§acc10" x "0", P"~p3", P"~p4"; S"§r224")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r225", §iter10.q1.d1(P"§acc10" x "1", P"~p3", P"~p4"; S"§r225")))
+§iter10.q0.d0(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r224", §iter10.q0.d1(P"§acc10" x "0"; S"§r224")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r225", §iter10.q1.d1(P"§acc10" x "1"; S"§r225")))
 
-§iter10.q0.d1(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r226", §iter10.q0.d2(P"§acc10" x "0", P"~p3", P"~p4"; S"§r226")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r227", §iter10.q1.d2(P"§acc10" x "1", P"~p3", P"~p4"; S"§r227")))
+§iter10.q0.d1(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r226", §iter10.q0.d2(P"§acc10" x "0"; S"§r226")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r227", §iter10.q1.d2(P"§acc10" x "1"; S"§r227")))
 
-§iter10.q0.d2(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r230", §iter10.q0.d3(P"§acc10" x "0", P"~p3", P"~p4"; S"§r230")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r231", §iter10.q1.d3(P"§acc10" x "1", P"~p3", P"~p4"; S"§r231")))
+§iter10.q0.d2(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r230", §iter10.q0.d3(P"§acc10" x "0"; S"§r230")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r231", §iter10.q1.d3(P"§acc10" x "1"; S"§r231")))
 
-§iter10.q0.d3(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r234", §iter10.q0.d4(P"§acc10" x "0", P"~p3", P"~p4"; S"§r234")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r235", §iter10.q1.d4(P"§acc10" x "1", P"~p3", P"~p4"; S"§r235")))
+§iter10.q0.d3(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r234", §iter10.q0.d4(P"§acc10" x "0"; S"§r234")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r235", §iter10.q1.d4(P"§acc10" x "1"; S"§r235")))
 
-§iter10.q0.d4(P"§acc10", P"~p3", P"~p4"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r239", §iter10.q1.d5(P"§acc10" x "1", P"~p3", P"~p4"; S"§r239"))
+§iter10.q0.d4(P"§acc10"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r239", §iter10.q1.d5(P"§acc10" x "1"; S"§r239"))
 
-§iter10.q1.d1(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r228", §iter10.q0.d2(P"§acc10" x "0", P"~p3", P"~p4"; S"§r228")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r229", §iter10.body(P"§acc10" x "1", P"~p3", P"~p4"; S"§r229")))
+§iter10.q1.d1(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r228", §iter10.q0.d2(P"§acc10" x "0"; S"§r228")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r229", §iter10.body(P"§acc10" x "1"; S"§r229")))
 
-§iter10.q1.d2(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r232", §iter10.q0.d3(P"§acc10" x "0", P"~p3", P"~p4"; S"§r232")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r233", §iter10.body(P"§acc10" x "1", P"~p3", P"~p4"; S"§r233")))
+§iter10.q1.d2(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r232", §iter10.q0.d3(P"§acc10" x "0"; S"§r232")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r233", §iter10.body(P"§acc10" x "1"; S"§r233")))
 
-§iter10.q1.d3(P"§acc10", P"~p3", P"~p4"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r236", §iter10.q0.d4(P"§acc10" x "0", P"~p3", P"~p4"; S"§r236")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r237", §iter10.body(P"§acc10" x "1", P"~p3", P"~p4"; S"§r237")))
+§iter10.q1.d3(P"§acc10"; S"§s11") = ((S"§s11" <| Singleton("0")).iter(P"_", S"§r236", §iter10.q0.d4(P"§acc10" x "0"; S"§r236")) \/ (S"§s11" <| Singleton("1")).iter(P"_", S"§r237", §iter10.body(P"§acc10" x "1"; S"§r237")))
 
-§iter10.q1.d4(P"§acc10", P"~p3", P"~p4"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r241", §iter10.body(P"§acc10" x "1", P"~p3", P"~p4"; S"§r241"))
+§iter10.q1.d4(P"§acc10"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r241", §iter10.body(P"§acc10" x "1"; S"§r241"))
 
-§iter10.q1.d5(P"§acc10", P"~p3", P"~p4"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r243", §iter10.body(P"§acc10" x "1", P"~p3", P"~p4"; S"§r243"))
+§iter10.q1.d5(P"§acc10"; S"§s11") = (S"§s11" <| Singleton("1")).iter(P"_", S"§r243", §iter10.body(P"§acc10" x "1"; S"§r243"))
 
-§iter11.body(P"~p4", P"~p3"; S"__n1h1382268480") = §iter10.q0.d0("ε", P"~p3", P"~p4"; S"__n1h1382268480")
+§iter11.body(P"~p4", P"~p3"; S"__n1h1382268480") = (§iter10.q0.d0("ε"; S"__n1h1382268480") \/ (S"__n1h1382268480".iter(P"_", S"_", Literal("ε")) x ((Literal("1001101011") \/ Singleton("011" x P"~p3")) \/ Singleton("1011" x P"~p4"))))
 
 §iter11.q0.d0(P"§acc11", P"~p3"; S"§s12") = ((S"§s12" <| Singleton("0")).iter(P"_", S"§r244", §iter11.q0.d1(P"§acc11" x "0", P"~p3"; S"§r244")) \/ (S"§s12" <| Singleton("1")).iter(P"_", S"§r245", §iter11.q1.d1(P"§acc11" x "1", P"~p3"; S"§r245")))
 
@@ -111,29 +111,29 @@
 
 §iter12.q1.d5(P"§acc12"; S"§s13") = (S"§s13" <| Singleton("1")).iter(P"_", S"§r283", §iter12.body(P"§acc12" x "1"; S"§r283"))
 
-§iter13.body(P"~p8", P"~p6", P"~p7"; S"§r284") = (((Singleton("101101011") \/ ("011" x Singleton(P"~p6"))) \/ ("10011" x Singleton(P"~p7"))) \/ ("11" x Singleton(P"~p8")))
+§iter13.body(P"~p8"; S"§r284") = Singleton("11" x P"~p8")
 
-§iter13.q0.d0(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r285", §iter13.q0.d1(P"§acc13" x "0", P"~p6", P"~p7"; S"§r285")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r286", §iter13.q1.d1(P"§acc13" x "1", P"~p6", P"~p7"; S"§r286")))
+§iter13.q0.d0(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r285", §iter13.q0.d1(P"§acc13" x "0"; S"§r285")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r286", §iter13.q1.d1(P"§acc13" x "1"; S"§r286")))
 
-§iter13.q0.d1(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r287", §iter13.q0.d2(P"§acc13" x "0", P"~p6", P"~p7"; S"§r287")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r288", §iter13.q1.d2(P"§acc13" x "1", P"~p6", P"~p7"; S"§r288")))
+§iter13.q0.d1(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r287", §iter13.q0.d2(P"§acc13" x "0"; S"§r287")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r288", §iter13.q1.d2(P"§acc13" x "1"; S"§r288")))
 
-§iter13.q0.d2(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r291", §iter13.q0.d3(P"§acc13" x "0", P"~p6", P"~p7"; S"§r291")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r292", §iter13.q1.d3(P"§acc13" x "1", P"~p6", P"~p7"; S"§r292")))
+§iter13.q0.d2(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r291", §iter13.q0.d3(P"§acc13" x "0"; S"§r291")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r292", §iter13.q1.d3(P"§acc13" x "1"; S"§r292")))
 
-§iter13.q0.d3(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r295", §iter13.q0.d4(P"§acc13" x "0", P"~p6", P"~p7"; S"§r295")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r296", §iter13.q1.d4(P"§acc13" x "1", P"~p6", P"~p7"; S"§r296")))
+§iter13.q0.d3(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r295", §iter13.q0.d4(P"§acc13" x "0"; S"§r295")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r296", §iter13.q1.d4(P"§acc13" x "1"; S"§r296")))
 
-§iter13.q0.d4(P"§acc13", P"~p6", P"~p7"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r300", §iter13.q1.d5(P"§acc13" x "1", P"~p6", P"~p7"; S"§r300"))
+§iter13.q0.d4(P"§acc13"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r300", §iter13.q1.d5(P"§acc13" x "1"; S"§r300"))
 
-§iter13.q1.d1(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r289", §iter13.q0.d2(P"§acc13" x "0", P"~p6", P"~p7"; S"§r289")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r290", §iter13.body(P"§acc13" x "1", P"~p6", P"~p7"; S"§r290")))
+§iter13.q1.d1(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r289", §iter13.q0.d2(P"§acc13" x "0"; S"§r289")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r290", §iter13.body(P"§acc13" x "1"; S"§r290")))
 
-§iter13.q1.d2(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r293", §iter13.q0.d3(P"§acc13" x "0", P"~p6", P"~p7"; S"§r293")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r294", §iter13.body(P"§acc13" x "1", P"~p6", P"~p7"; S"§r294")))
+§iter13.q1.d2(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r293", §iter13.q0.d3(P"§acc13" x "0"; S"§r293")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r294", §iter13.body(P"§acc13" x "1"; S"§r294")))
 
-§iter13.q1.d3(P"§acc13", P"~p6", P"~p7"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r297", §iter13.q0.d4(P"§acc13" x "0", P"~p6", P"~p7"; S"§r297")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r298", §iter13.body(P"§acc13" x "1", P"~p6", P"~p7"; S"§r298")))
+§iter13.q1.d3(P"§acc13"; S"§s14") = ((S"§s14" <| Singleton("0")).iter(P"_", S"§r297", §iter13.q0.d4(P"§acc13" x "0"; S"§r297")) \/ (S"§s14" <| Singleton("1")).iter(P"_", S"§r298", §iter13.body(P"§acc13" x "1"; S"§r298")))
 
-§iter13.q1.d4(P"§acc13", P"~p6", P"~p7"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r302", §iter13.body(P"§acc13" x "1", P"~p6", P"~p7"; S"§r302"))
+§iter13.q1.d4(P"§acc13"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r302", §iter13.body(P"§acc13" x "1"; S"§r302"))
 
-§iter13.q1.d5(P"§acc13", P"~p6", P"~p7"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r304", §iter13.body(P"§acc13" x "1", P"~p6", P"~p7"; S"§r304"))
+§iter13.q1.d5(P"§acc13"; S"§s14") = (S"§s14" <| Singleton("1")).iter(P"_", S"§r304", §iter13.body(P"§acc13" x "1"; S"§r304"))
 
-§iter14.body(P"~p7", P"~p6"; S"__n1h1772093474") = §iter13.q0.d0("ε", P"~p6", P"~p7"; S"__n1h1772093474")
+§iter14.body(P"~p7", P"~p6"; S"__n1h1772093474") = (§iter13.q0.d0("ε"; S"__n1h1772093474") \/ (S"__n1h1772093474".iter(P"_", S"_", Literal("ε")) x ((Literal("101101011") \/ Singleton("011" x P"~p6")) \/ Singleton("10011" x P"~p7"))))
 
 §iter14.q0.d0(P"§acc14", P"~p6"; S"§s15") = ((S"§s15" <| Singleton("0")).iter(P"_", S"§r305", §iter14.q0.d1(P"§acc14" x "0", P"~p6"; S"§r305")) \/ (S"§s15" <| Singleton("1")).iter(P"_", S"§r306", §iter14.q1.d1(P"§acc14" x "1", P"~p6"; S"§r306")))
 
@@ -177,29 +177,29 @@
 
 §iter15.q1.d5(P"§acc15"; S"§s16") = (S"§s16" <| Singleton("1")).iter(P"_", S"§r344", §iter15.body(P"§acc15" x "1"; S"§r344"))
 
-§iter16.body(P"~p11", P"~p10", P"~p9"; S"§r345") = (((Singleton("1101011") \/ ("011" x Singleton(P"~p9"))) \/ ("10011" x Singleton(P"~p10"))) \/ ("1011" x Singleton(P"~p11")))
+§iter16.body(P"~p11"; S"§r345") = Singleton("1011" x P"~p11")
 
-§iter16.q0.d0(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r346", §iter16.q0.d1(P"§acc16" x "0", P"~p10", P"~p9"; S"§r346")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r347", §iter16.q1.d1(P"§acc16" x "1", P"~p10", P"~p9"; S"§r347")))
+§iter16.q0.d0(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r346", §iter16.q0.d1(P"§acc16" x "0"; S"§r346")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r347", §iter16.q1.d1(P"§acc16" x "1"; S"§r347")))
 
-§iter16.q0.d1(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r348", §iter16.q0.d2(P"§acc16" x "0", P"~p10", P"~p9"; S"§r348")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r349", §iter16.q1.d2(P"§acc16" x "1", P"~p10", P"~p9"; S"§r349")))
+§iter16.q0.d1(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r348", §iter16.q0.d2(P"§acc16" x "0"; S"§r348")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r349", §iter16.q1.d2(P"§acc16" x "1"; S"§r349")))
 
-§iter16.q0.d2(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r352", §iter16.q0.d3(P"§acc16" x "0", P"~p10", P"~p9"; S"§r352")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r353", §iter16.q1.d3(P"§acc16" x "1", P"~p10", P"~p9"; S"§r353")))
+§iter16.q0.d2(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r352", §iter16.q0.d3(P"§acc16" x "0"; S"§r352")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r353", §iter16.q1.d3(P"§acc16" x "1"; S"§r353")))
 
-§iter16.q0.d3(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r356", §iter16.q0.d4(P"§acc16" x "0", P"~p10", P"~p9"; S"§r356")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r357", §iter16.q1.d4(P"§acc16" x "1", P"~p10", P"~p9"; S"§r357")))
+§iter16.q0.d3(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r356", §iter16.q0.d4(P"§acc16" x "0"; S"§r356")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r357", §iter16.q1.d4(P"§acc16" x "1"; S"§r357")))
 
-§iter16.q0.d4(P"§acc16", P"~p10", P"~p9"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r361", §iter16.q1.d5(P"§acc16" x "1", P"~p10", P"~p9"; S"§r361"))
+§iter16.q0.d4(P"§acc16"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r361", §iter16.q1.d5(P"§acc16" x "1"; S"§r361"))
 
-§iter16.q1.d1(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r350", §iter16.q0.d2(P"§acc16" x "0", P"~p10", P"~p9"; S"§r350")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r351", §iter16.body(P"§acc16" x "1", P"~p10", P"~p9"; S"§r351")))
+§iter16.q1.d1(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r350", §iter16.q0.d2(P"§acc16" x "0"; S"§r350")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r351", §iter16.body(P"§acc16" x "1"; S"§r351")))
 
-§iter16.q1.d2(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r354", §iter16.q0.d3(P"§acc16" x "0", P"~p10", P"~p9"; S"§r354")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r355", §iter16.body(P"§acc16" x "1", P"~p10", P"~p9"; S"§r355")))
+§iter16.q1.d2(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r354", §iter16.q0.d3(P"§acc16" x "0"; S"§r354")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r355", §iter16.body(P"§acc16" x "1"; S"§r355")))
 
-§iter16.q1.d3(P"§acc16", P"~p10", P"~p9"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r358", §iter16.q0.d4(P"§acc16" x "0", P"~p10", P"~p9"; S"§r358")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r359", §iter16.body(P"§acc16" x "1", P"~p10", P"~p9"; S"§r359")))
+§iter16.q1.d3(P"§acc16"; S"§s17") = ((S"§s17" <| Singleton("0")).iter(P"_", S"§r358", §iter16.q0.d4(P"§acc16" x "0"; S"§r358")) \/ (S"§s17" <| Singleton("1")).iter(P"_", S"§r359", §iter16.body(P"§acc16" x "1"; S"§r359")))
 
-§iter16.q1.d4(P"§acc16", P"~p10", P"~p9"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r363", §iter16.body(P"§acc16" x "1", P"~p10", P"~p9"; S"§r363"))
+§iter16.q1.d4(P"§acc16"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r363", §iter16.body(P"§acc16" x "1"; S"§r363"))
 
-§iter16.q1.d5(P"§acc16", P"~p10", P"~p9"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r365", §iter16.body(P"§acc16" x "1", P"~p10", P"~p9"; S"§r365"))
+§iter16.q1.d5(P"§acc16"; S"§s17") = (S"§s17" <| Singleton("1")).iter(P"_", S"§r365", §iter16.body(P"§acc16" x "1"; S"§r365"))
 
-§iter17.body(P"~p10", P"~p9"; S"__n1h1040868484") = §iter16.q0.d0("ε", P"~p10", P"~p9"; S"__n1h1040868484")
+§iter17.body(P"~p10", P"~p9"; S"__n1h1040868484") = (§iter16.q0.d0("ε"; S"__n1h1040868484") \/ (S"__n1h1040868484".iter(P"_", S"_", Literal("ε")) x ((Literal("1101011") \/ Singleton("011" x P"~p9")) \/ Singleton("10011" x P"~p10"))))
 
 §iter17.q0.d0(P"§acc17", P"~p9"; S"§s18") = ((S"§s18" <| Singleton("0")).iter(P"_", S"§r366", §iter17.q0.d1(P"§acc17" x "0", P"~p9"; S"§r366")) \/ (S"§s18" <| Singleton("1")).iter(P"_", S"§r367", §iter17.q1.d1(P"§acc17" x "1", P"~p9"; S"§r367")))
 
@@ -243,7 +243,7 @@
 
 §iter18.q1.d5(P"§acc18"; S"§s19") = (S"§s19" <| Singleton("1")).iter(P"_", S"§r405", §iter18.body(P"§acc18" x "1"; S"§r405"))
 
-§iter19.body(P"ft2", P"ft0", P"ft1", P"q"; S"§r406") = §iter4.q0.d0("ε", P"q"; §iter6.q0.d0("ε", P"q"; ((((§tails∪0.q0.d0(; (Singleton(P"q") /\ Singleton("011"))) x §iter9.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2"))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Singleton("10011"))) x §iter12.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2")))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Singleton("1011"))) x §iter15.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2")))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Singleton("11"))) x §iter18.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2"))))))
+§iter19.body(P"ft2", P"ft0", P"ft1", P"q"; S"§r406") = §iter4.q0.d0("ε", P"q"; §iter6.q0.d0("ε", P"q"; ((((§tails∪0.q0.d0(; (Singleton(P"q") /\ Literal("011"))) x §iter9.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2"))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Literal("10011"))) x §iter12.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2")))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Literal("1011"))) x §iter15.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2")))) \/ (§tails∪0.q0.d0(; (Singleton(P"q") /\ Literal("11"))) x §iter18.q0.d0("ε"; Singleton(P"ft0" x P"ft1" x P"ft2"))))))
 
 §iter19.q0.d0(P"§acc19", P"ft0", P"ft1", P"q"; S"§s20") = ((S"§s20" <| Singleton("0")).iter(P"_", S"§r407", §iter19.q0.d1(P"§acc19" x "0", P"ft0", P"ft1", P"q"; S"§r407")) \/ (S"§s20" <| Singleton("1")).iter(P"_", S"§r408", §iter19.q1.d1(P"§acc19" x "1", P"ft0", P"ft1", P"q"; S"§r408")))
 
@@ -375,7 +375,7 @@
 
 §iter3.q1.d5(P"§acc3"; S"§s3") = (S"§s3" <| Singleton("1")).iter(P"_", S"§r81", §iter3.body(P"§acc3" x "1"; S"§r81"))
 
-§iter4.body(P"act", P"q"; S"ass") = §iter0.q0.d0("ε"; §iter3.q0.d0("ε"; ((((((((Singleton("0111011") x Literal("0111011", "1011011")) \/ (Singleton("01110011") x Literal("01110011", "10011011"))) \/ (Singleton("1001111") x Literal("1001111", "1110011"))) \/ (Singleton("10011011") x Literal("01110011", "10011011"))) \/ (Singleton("1011011") x Literal("0111011", "1011011"))) \/ (Singleton("101111") x Literal("101111", "111011"))) \/ (Singleton("1110011") x Literal("1001111", "1110011"))) \/ (Singleton("111011") x Literal("101111", "111011"))))(P"q" x P"act" x P"q"), S"ass")
+§iter4.body(P"act", P"q"; S"ass") = §iter0.q0.d0("ε"; §iter3.q0.d0("ε"; Literal("0111001101110011", "0111001110011011", "01110110111011", "01110111011011", "1001101101110011", "1001101110011011", "10011111001111", "10011111110011", "10110110111011", "10110111011011", "101111101111", "101111111011", "11100111001111", "11100111110011", "111011101111", "111011111011"))(P"q" x P"act" x P"q"), S"ass")
 
 §iter4.q0.d0(P"§acc4", P"q"; S"§s4") = ((S"§s4" <| Singleton("0")).iter(P"_", S"§r82", §iter4.q0.d1(P"§acc4" x "0", P"q"; S"§r82")) \/ (S"§s4" <| Singleton("1")).iter(P"_", S"§r83", §iter4.q1.d1(P"§acc4" x "1", P"q"; S"§r83")))
 
@@ -397,29 +397,29 @@
 
 §iter4.q1.d5(P"§acc4", P"q"; S"§s4") = (S"§s4" <| Singleton("1")).iter(P"_", S"§r101", §iter4.body(P"§acc4" x "1", P"q"; S"§r101"))
 
-§iter5.body(P"act", P"l"; S"map", S"t") = ((P"act" x S"map"(P"l")) x S"t")
+§iter5.body(P"act", P"l"; S"map") = (P"act" x S"map"(P"l"))
 
-§iter5.q0.d0(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r102", §iter5.q0.d1(P"§acc5" x "0", P"l"; S"§r102", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r103", §iter5.q1.d1(P"§acc5" x "1", P"l"; S"§r103", S"t")))
+§iter5.q0.d0(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r102", §iter5.q0.d1(P"§acc5" x "0", P"l"; S"§r102")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r103", §iter5.q1.d1(P"§acc5" x "1", P"l"; S"§r103")))
 
-§iter5.q0.d1(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r104", §iter5.q0.d2(P"§acc5" x "0", P"l"; S"§r104", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r105", §iter5.q1.d2(P"§acc5" x "1", P"l"; S"§r105", S"t")))
+§iter5.q0.d1(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r104", §iter5.q0.d2(P"§acc5" x "0", P"l"; S"§r104")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r105", §iter5.q1.d2(P"§acc5" x "1", P"l"; S"§r105")))
 
-§iter5.q0.d2(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r108", §iter5.q0.d3(P"§acc5" x "0", P"l"; S"§r108", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r109", §iter5.q1.d3(P"§acc5" x "1", P"l"; S"§r109", S"t")))
+§iter5.q0.d2(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r108", §iter5.q0.d3(P"§acc5" x "0", P"l"; S"§r108")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r109", §iter5.q1.d3(P"§acc5" x "1", P"l"; S"§r109")))
 
-§iter5.q0.d3(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r112", §iter5.q0.d4(P"§acc5" x "0", P"l"; S"§r112", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r113", §iter5.q1.d4(P"§acc5" x "1", P"l"; S"§r113", S"t")))
+§iter5.q0.d3(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r112", §iter5.q0.d4(P"§acc5" x "0", P"l"; S"§r112")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r113", §iter5.q1.d4(P"§acc5" x "1", P"l"; S"§r113")))
 
-§iter5.q0.d4(P"§acc5", P"l"; S"§s5", S"t") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r117", §iter5.q1.d5(P"§acc5" x "1", P"l"; S"§r117", S"t"))
+§iter5.q0.d4(P"§acc5", P"l"; S"§s5") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r117", §iter5.q1.d5(P"§acc5" x "1", P"l"; S"§r117"))
 
-§iter5.q1.d1(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r106", §iter5.q0.d2(P"§acc5" x "0", P"l"; S"§r106", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r107", §iter5.body(P"§acc5" x "1", P"l"; S"§r107", S"t")))
+§iter5.q1.d1(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r106", §iter5.q0.d2(P"§acc5" x "0", P"l"; S"§r106")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r107", §iter5.body(P"§acc5" x "1", P"l"; S"§r107")))
 
-§iter5.q1.d2(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r110", §iter5.q0.d3(P"§acc5" x "0", P"l"; S"§r110", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r111", §iter5.body(P"§acc5" x "1", P"l"; S"§r111", S"t")))
+§iter5.q1.d2(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r110", §iter5.q0.d3(P"§acc5" x "0", P"l"; S"§r110")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r111", §iter5.body(P"§acc5" x "1", P"l"; S"§r111")))
 
-§iter5.q1.d3(P"§acc5", P"l"; S"§s5", S"t") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r114", §iter5.q0.d4(P"§acc5" x "0", P"l"; S"§r114", S"t")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r115", §iter5.body(P"§acc5" x "1", P"l"; S"§r115", S"t")))
+§iter5.q1.d3(P"§acc5", P"l"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r114", §iter5.q0.d4(P"§acc5" x "0", P"l"; S"§r114")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r115", §iter5.body(P"§acc5" x "1", P"l"; S"§r115")))
 
-§iter5.q1.d4(P"§acc5", P"l"; S"§s5", S"t") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r119", §iter5.body(P"§acc5" x "1", P"l"; S"§r119", S"t"))
+§iter5.q1.d4(P"§acc5", P"l"; S"§s5") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r119", §iter5.body(P"§acc5" x "1", P"l"; S"§r119"))
 
-§iter5.q1.d5(P"§acc5", P"l"; S"§s5", S"t") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r121", §iter5.body(P"§acc5" x "1", P"l"; S"§r121", S"t"))
+§iter5.q1.d5(P"§acc5", P"l"; S"§s5") = (S"§s5" <| Singleton("1")).iter(P"_", S"§r121", §iter5.body(P"§acc5" x "1", P"l"; S"§r121"))
 
-§iter6.body(P"l", P"q"; S"t") = §iter5.q0.d0("ε", P"l"; §iter3.q0.d0("ε"; ((((((((Singleton("0111011") x Literal("0111011", "1011011")) \/ (Singleton("01110011") x Literal("01110011", "10011011"))) \/ (Singleton("1001111") x Literal("1001111", "1110011"))) \/ (Singleton("10011011") x Literal("01110011", "10011011"))) \/ (Singleton("1011011") x Literal("0111011", "1011011"))) \/ (Singleton("101111") x Literal("101111", "111011"))) \/ (Singleton("1110011") x Literal("1001111", "1110011"))) \/ (Singleton("111011") x Literal("101111", "111011"))))(P"q"), S"t")
+§iter6.body(P"l", P"q"; S"t") = (§iter5.q0.d0("ε", P"l"; §iter3.q0.d0("ε"; Literal("0111001101110011", "0111001110011011", "01110110111011", "01110111011011", "1001101101110011", "1001101110011011", "10011111001111", "10011111110011", "10110110111011", "10110111011011", "101111101111", "101111111011", "11100111001111", "11100111110011", "111011101111", "111011111011"))(P"q")) x S"t")
 
 §iter6.q0.d0(P"§acc6", P"q"; S"§s6") = ((S"§s6" <| Singleton("0")).iter(P"_", S"§r122", §iter6.q0.d1(P"§acc6" x "0", P"q"; S"§r122")) \/ (S"§s6" <| Singleton("1")).iter(P"_", S"§r123", §iter6.q1.d1(P"§acc6" x "1", P"q"; S"§r123")))
 
@@ -441,29 +441,29 @@
 
 §iter6.q1.d5(P"§acc6", P"q"; S"§s6") = (S"§s6" <| Singleton("1")).iter(P"_", S"§r141", §iter6.body(P"§acc6" x "1", P"q"; S"§r141"))
 
-§iter7.body(P"~p2", P"~p0", P"~p1"; S"§r162") = (((Singleton("01101011") \/ ("10011" x Singleton(P"~p0"))) \/ ("1011" x Singleton(P"~p1"))) \/ ("11" x Singleton(P"~p2")))
+§iter7.body(P"~p2"; S"§r162") = Singleton("11" x P"~p2")
 
-§iter7.q0.d0(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r163", §iter7.q0.d1(P"§acc7" x "0", P"~p0", P"~p1"; S"§r163")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r164", §iter7.q1.d1(P"§acc7" x "1", P"~p0", P"~p1"; S"§r164")))
+§iter7.q0.d0(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r163", §iter7.q0.d1(P"§acc7" x "0"; S"§r163")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r164", §iter7.q1.d1(P"§acc7" x "1"; S"§r164")))
 
-§iter7.q0.d1(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r165", §iter7.q0.d2(P"§acc7" x "0", P"~p0", P"~p1"; S"§r165")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r166", §iter7.q1.d2(P"§acc7" x "1", P"~p0", P"~p1"; S"§r166")))
+§iter7.q0.d1(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r165", §iter7.q0.d2(P"§acc7" x "0"; S"§r165")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r166", §iter7.q1.d2(P"§acc7" x "1"; S"§r166")))
 
-§iter7.q0.d2(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r169", §iter7.q0.d3(P"§acc7" x "0", P"~p0", P"~p1"; S"§r169")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r170", §iter7.q1.d3(P"§acc7" x "1", P"~p0", P"~p1"; S"§r170")))
+§iter7.q0.d2(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r169", §iter7.q0.d3(P"§acc7" x "0"; S"§r169")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r170", §iter7.q1.d3(P"§acc7" x "1"; S"§r170")))
 
-§iter7.q0.d3(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r173", §iter7.q0.d4(P"§acc7" x "0", P"~p0", P"~p1"; S"§r173")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r174", §iter7.q1.d4(P"§acc7" x "1", P"~p0", P"~p1"; S"§r174")))
+§iter7.q0.d3(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r173", §iter7.q0.d4(P"§acc7" x "0"; S"§r173")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r174", §iter7.q1.d4(P"§acc7" x "1"; S"§r174")))
 
-§iter7.q0.d4(P"§acc7", P"~p0", P"~p1"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r178", §iter7.q1.d5(P"§acc7" x "1", P"~p0", P"~p1"; S"§r178"))
+§iter7.q0.d4(P"§acc7"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r178", §iter7.q1.d5(P"§acc7" x "1"; S"§r178"))
 
-§iter7.q1.d1(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r167", §iter7.q0.d2(P"§acc7" x "0", P"~p0", P"~p1"; S"§r167")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r168", §iter7.body(P"§acc7" x "1", P"~p0", P"~p1"; S"§r168")))
+§iter7.q1.d1(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r167", §iter7.q0.d2(P"§acc7" x "0"; S"§r167")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r168", §iter7.body(P"§acc7" x "1"; S"§r168")))
 
-§iter7.q1.d2(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r171", §iter7.q0.d3(P"§acc7" x "0", P"~p0", P"~p1"; S"§r171")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r172", §iter7.body(P"§acc7" x "1", P"~p0", P"~p1"; S"§r172")))
+§iter7.q1.d2(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r171", §iter7.q0.d3(P"§acc7" x "0"; S"§r171")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r172", §iter7.body(P"§acc7" x "1"; S"§r172")))
 
-§iter7.q1.d3(P"§acc7", P"~p0", P"~p1"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r175", §iter7.q0.d4(P"§acc7" x "0", P"~p0", P"~p1"; S"§r175")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r176", §iter7.body(P"§acc7" x "1", P"~p0", P"~p1"; S"§r176")))
+§iter7.q1.d3(P"§acc7"; S"§s8") = ((S"§s8" <| Singleton("0")).iter(P"_", S"§r175", §iter7.q0.d4(P"§acc7" x "0"; S"§r175")) \/ (S"§s8" <| Singleton("1")).iter(P"_", S"§r176", §iter7.body(P"§acc7" x "1"; S"§r176")))
 
-§iter7.q1.d4(P"§acc7", P"~p0", P"~p1"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r180", §iter7.body(P"§acc7" x "1", P"~p0", P"~p1"; S"§r180"))
+§iter7.q1.d4(P"§acc7"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r180", §iter7.body(P"§acc7" x "1"; S"§r180"))
 
-§iter7.q1.d5(P"§acc7", P"~p0", P"~p1"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r182", §iter7.body(P"§acc7" x "1", P"~p0", P"~p1"; S"§r182"))
+§iter7.q1.d5(P"§acc7"; S"§s8") = (S"§s8" <| Singleton("1")).iter(P"_", S"§r182", §iter7.body(P"§acc7" x "1"; S"§r182"))
 
-§iter8.body(P"~p1", P"~p0"; S"__n1h1613026978") = §iter7.q0.d0("ε", P"~p0", P"~p1"; S"__n1h1613026978")
+§iter8.body(P"~p1", P"~p0"; S"__n1h1613026978") = (§iter7.q0.d0("ε"; S"__n1h1613026978") \/ (S"__n1h1613026978".iter(P"_", S"_", Literal("ε")) x ((Literal("01101011") \/ Singleton("10011" x P"~p0")) \/ Singleton("1011" x P"~p1"))))
 
 §iter8.q0.d0(P"§acc8", P"~p0"; S"§s9") = ((S"§s9" <| Singleton("0")).iter(P"_", S"§r183", §iter8.q0.d1(P"§acc8" x "0", P"~p0"; S"§r183")) \/ (S"§s9" <| Singleton("1")).iter(P"_", S"§r184", §iter8.q1.d1(P"§acc8" x "1", P"~p0"; S"§r184")))
 
@@ -527,6 +527,6 @@
 
 §tails∪0.q1.d5(; S"§s7") = (S"§s7" <| Singleton("1")).iter(P"_", S"§r161", S"§r161")
 
-main = Singleton("011000011000110011").fix(S"reach", (S"reach" \/ §iter22.q0.d0("ε"; S"reach")))
+main = Literal("011000011000110011").fix(S"reach", (S"reach" \/ §iter22.q0.d0("ε"; S"reach")))
 
 # value: 12 paths

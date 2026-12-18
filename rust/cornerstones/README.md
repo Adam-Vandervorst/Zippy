@@ -34,13 +34,14 @@ Every stone directory has four files per target, numbered in FstRun's target ord
 - **`NN-<target>.graph`** is what is compiled: the optimized operation graph of `main` and of each
   routine that stays a function (the format is cpp/cornerstones/README.md's).
 - **`NN-<target>.rs`** is one standalone crate: the compiled program in `mod p0`, its `Program` entry and
-  a `main` that calls the runner. The header comment lists the inputs — each `K[i]`, `L[i]`, `R[i]` and
-  `M[i]` with its size — and the size of `eval`'s value; the last line of the module counts them.
-- **`NN-<target>.dat`** holds those inputs, a byte plus one per item: a `C <id> <program> <repetitions>`
-  line, then `K`/`L`/`R`/`M` lines, then `E`.
+  a `main` that calls the runner. Constants and literals are in the code; the header comment gives the
+  size of `eval`'s value.
+- **`NN-<target>.dat`** holds the program's inputs — main's free refs and mentions — a byte plus one
+  per item: a `C <id> <program> <repetitions>` line, then `R`/`M` lines, then `E`.
 
 [index.tsv](index.tsv) has one row per `.rs`: lines, bytes, routine functions, loops, the spaces bound
-with `let`, graph nodes and the program key. Files with the same key hold the same code.
+with `let`, graph nodes, the distinct path constants and literal statics, the mentions, the value's
+size and the program key. Files with the same key hold the same code.
 
 To build and run one, against the runtime built as in docs/PATHMAP.md §5:
 
@@ -52,8 +53,8 @@ rustc --edition 2024 -C opt-level=2 -C target-cpu=native --extern zippy_pm=$ZIPP
 /tmp/aunt rust/cornerstones/aunt/01-symbols.dat
 ```
 
-The runner prints `C <id> ok <paths> <best ns> <first ns> <steps>` and then the value's paths, a byte
-plus one per item. It also takes `--no-memo`, `--no-adapt`, `--counts` and `--check`.
+The runner prints `C <id> ok <paths> <best ns> <first ns> <steps> <mean ns> <sd ns>` and then the
+value's paths, a byte plus one per item. It also takes `--counts` and `--check`.
 
 ## Reading the Rust
 
@@ -61,139 +62,158 @@ plus one per item. It also takes `--no-memo`, `--no-adapt`, `--counts` and `--ch
 it). The rest of the vocabulary:
 
 - **Values.** `zp::Space` is a `PathMap<()>`; every space a node computes is a `let sN` that later
-  nodes borrow (`&sN`). `&i.k[n]`, `&i.l[n]`, `&i.r[n]`, `&i.m[n]` are the inputs: path constants, literal
-  spaces, main's free refs and mentions, numbered in the order the code first reads them.
-  `&zp::EMPTY` is ∅.
-- **Loops.** `for (h, t) in zp::groups(src)` is an Iteration or a Fold: `h` the head byte, `t` its rest
-  (the child trie). `zp::Acc` unions the group results (`add`), or grafts each under its head (`arc`).
-  A Fixpoint is a `loop` that computes `stepN` in a block of its own and breaks when `zp::grow`
-  (PathMap's `join_into`) reports no change.
-- **Tables.** `let mut k = rt.key(tag); k.path(…); k.space(rt, …); match rt.look(&k) { … rt.keep(k, &v) … }`
-  tables a result by what it reads. A routine's tag is its number; a loop's is its structural hash
-  (complemented for a whole-loop table). `let hsN = rt.token(sM)` names an outer value once, where it is
-  bound, for the keys of the loops inside.
-- **Routines.** `fn rN(rt, i, a0: &[u8]…, b0: &zp::Space…)` is a routine that stays a function; `rNs` is
-  `eval`'s self-call short-cut (see [datalog-sn/01-symbols.rs](datalog-sn/01-symbols.rs)). A routine
-  whose body is a few operations has no table.
-- **Outlined loops.** `fn fN(rt, i, q…)` is a loop nested 20 deep in a function, or one met after the
+  nodes borrow (`&sN`). Path constants are byte strings (`b"\x0b"`), literal spaces statics (`&L0`,
+  built by `init` before the clock starts). `&i.r[n]` and `&i.m[n]` are main's free refs and mentions,
+  numbered in the order the code first reads them. `&zp::EMPTY` is ∅.
+- **Loops move zippers.** An Iteration or a Fold moves a read zipper over its source:
+  `for hN in (rzN.child_mask()).iter()`, `rzN.descend_to_byte(hN)` (only if something reads the group's
+  rest), the body, `rzN.ascend_byte()`. A nested loop over a rest moves the same zipper further down, and
+  an outer space read from inside a loop has a zipper `zN` standing outside it, which the loop descends
+  and ascends again. A rest is copied out (`rzN.make_map()`) only where it is read as a value. A head
+  path is a slice of the zipper's own path (`&rzN.path()[i..j]`) or a stack array (`[0x01, hN]`).
+  `& zp::ByteMask([…])` filters the heads, for a source restricted or raffinated by constant heads.
+- **Write zippers.** A loop's value, and what it is made of, goes through one write zipper `wzN`:
+  unions operand by operand, a `Wrap` as `descend_to`, the operand, `ascend`, a nested loop group by
+  group, a rest as `wzN.join_into(&rzN)`. A loop whose body reads neither head nor rest is a test,
+  `if !(rzN.child_mask() …).is_empty_mask() { … }`, and what only it reads is computed inside it.
+- **Fixpoints.** A Fixpoint is a `loop` that computes `stepN` in a block of its own and breaks when
+  `zp::grow` (PathMap's `join_into`) reports no change; a delta Fixpoint is a `loop` that breaks when a
+  round's `deltaN` is empty.
+- **Routines.** `fn rN(rt, a0: &[u8]…, b0: &zp::Space…)` is a routine that stays a function. A space it
+  iterates over is a zipper lent by the caller (`b0: &mut zp::Rz`), and a path that is that zipper's
+  path from some depth is passed as the depth (`n0: usize`) — a decoder recurses with no path and one
+  zipper ([nqueens/04-cstring.rs](nqueens/04-cstring.rs)). A stationary self-call tests its arguments
+  against the parameters first (see [datalog-sn/01-symbols.rs](datalog-sn/01-symbols.rs)).
+- **Outlined loops.** `fn fN(rt, q…)` is a loop nested 20 deep in a function, or one met after the
   function's 2,500th line, made a function of its own.
 
-**Targets with the same code.** As in C++: `interned1` gives the `symbols` code, bits→bytes,
-bits→symbols and their composite give the `fibonacci` code, and bytes→symbols gives the `cstring` code
-(except where a program has more than 256 symbols, which the symbols targets refuse).
+**Targets with the same code.** As in C++: `interned1` gives the `symbols` code, and bits→bytes,
+bits→symbols and their composite give the `fibonacci` code (except where a program has more than 256
+symbols, which the symbols targets refuse). bytes→symbols(cstring) has the `cstring` code with other
+constants, since its labels are symbol ranks rather than bytes.
 
 ## Code size
 
-Lines (and size) of each stone's Rust in the eight targets whose code differs:
+Lines (and size) of each stone's Rust in eight of the targets:
 
-| stone | symbols | fibonacci | fibonacci-unrolled | cstring | cstring-unrolled | interned4 | bytes→bits(cstring) | bytes→bits(interned4) | distinct programs |
+| stone | symbols | fibonacci | fibonacci-unrolled | cstring | cstring-unrolled | interned4 | lenprefix | bytes→bits(interned4) | distinct programs |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aunt | 25 (0.8 KB) | 256 (6 KB) | 770 (19 KB) | 136 (3 KB) | 446 (11 KB) | 111 (4 KB) | 1,022 (52 KB) | 897 (53 KB) | 8 |
-| datalog-sn | 83 (2 KB) | 210 (5 KB) | 413 (10 KB) | 139 (3 KB) | 180 (4 KB) | 413 (17 KB) | 683 (30 KB) | 3,578 (215 KB) | 8 |
-| gol | 223 (7 KB) | 948 (24 KB) | 2,536 (65 KB) | 551 (14 KB) | 1,402 (36 KB) | 850 (46 KB) | 3,603 (183 KB) | 6,899 (407 KB) | 8 |
-| puzzle15 | 6,707 (393 KB) | 31,093 (885 KB) | 158,650 (4,623 KB) | 19,108 (543 KB) | 50,087 (1,447 KB) | 24,539 (1,438 KB) | 124,974 (6,002 KB) | 195,425 (11,824 KB) | 8 |
-| temperature | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 7 (0.2 KB) | 1 |
-| nqueens | 236 (8 KB) | 1,373 (35 KB) | 4,015 (105 KB) | 823 (21 KB) | 915 (24 KB) | 1,001 (51 KB) | 5,193 (259 KB) | 8,380 (494 KB) | 8 |
-| puzzle3-full | 820 (49 KB) | 2,596 (67 KB) | 8,570 (225 KB) | 1,549 (40 KB) | 2,843 (74 KB) | 3,295 (191 KB) | 9,891 (483 KB) | 27,029 (1,657 KB) | 8 |
-| scc | 130 (4 KB) | 632 (16 KB) | 2,894 (74 KB) | 381 (10 KB) | 1,302 (33 KB) | 523 (22 KB) | 2,331 (111 KB) | 4,182 (243 KB) | 8 |
+| aunt | 36 (1 KB) | 114 (4 KB) | 550 (21 KB) | 65 (2 KB) | 248 (11 KB) | 61 (2 KB) | 342 (10 KB) | 299 (15 KB) | 10 |
+| datalog-sn | 36 (1 KB) | 121 (4 KB) | 177 (6 KB) | 72 (2 KB) | 102 (4 KB) | 54 (2 KB) | 67 (2 KB) | 273 (12 KB) | 9 |
+| gol | 197 (7 KB) | 470 (16 KB) | 1,530 (54 KB) | 320 (11 KB) | 892 (36 KB) | 305 (13 KB) | — | 1,512 (75 KB) | 9 |
+| puzzle15 | 4,278 (216 KB) | 15,091 (583 KB) | 75,188 (3,162 KB) | 8,842 (358 KB) | 30,337 (1,542 KB) | 9,607 (490 KB) | 39,305 (1,609 KB) | 61,770 (3,138 KB) | 10 |
+| temperature | 11 (0.5 KB) | 11 (0.7 KB) | 11 (0.7 KB) | 11 (0.6 KB) | 11 (0.6 KB) | 11 (0.6 KB) | 11 (0.6 KB) | 11 (2 KB) | 8 |
+| nqueens | 353 (13 KB) | 654 (27 KB) | 2,395 (97 KB) | 379 (17 KB) | 615 (25 KB) | 679 (31 KB) | 651 (24 KB) | 3,305 (170 KB) | 10 |
+| puzzle3-full | 362 (17 KB) | 1,380 (47 KB) | 4,312 (168 KB) | 781 (30 KB) | 1,840 (80 KB) | 879 (42 KB) | 1,955 (72 KB) | 5,471 (279 KB) | 10 |
+| scc | 130 (4 KB) | 388 (12 KB) | 1,587 (61 KB) | 239 (7 KB) | 524 (20 KB) | 230 (8 KB) | — | 1,237 (58 KB) | 9 |
 
-38 MB in all, against 40 MB of C++ for the same programs: the views the C++ composes as types are
-calls here, and a value is one `let`.
+17.1 MB in all (17.3 MB before hoisted values were sunk or computed on first use, 2026-11-16), against 31.6 MB of C++ for the same programs, and 43.5 MB before loops moved zippers
+instead of building spaces (2026-10-30): a nested loop no longer opens a zipper and an output of its
+own, and what a union, a wrap or a loop's value is made of is written in place.
 
 ## Benchmarks
 
 Each stone at its own size, and again on larger inputs, 26 workloads (the C++ README's, plus scc on an
-8×8 chain of cycles and random graphs of 64 nodes / 128 edges and 256 / 384). Times are in ms: the best
-of 20 for Rust and for the C++ back-end on the same node and cases, the best of 20 after a warm-up for
-the JVM executors. All 336 Rust evaluations pass, in every target; aunt at 1,000 people has 1,001
-symbols, so the two symbols targets refuse it.
+8×8 chain of cycles and random graphs of 64 nodes / 128 edges and 256 / 384). Times are in ms, the best
+of 5 with the standard deviation over the mean ("sd"), all on one idle node, one build after the other
+(2026-11-16):
+- "Rust": this code, from the front end whose pass before a translation runs on every program, and
+  whose hoisted values are sunk into the loops that need them or computed on first use
+  (docs/PATHMAP.md §7 step 9);
+- "Rust before": the build of 2026-11-11 (§7 steps 7 and 8), on the same node and cases;
+- C++: the C++ back-end, from the same front end, on the same node and cases.
 
-In the symbols target, with the Rust code untabled (`--no-memo`) beside it:
+All 329 Rust evaluations pass. Aunt at 1,000 people has 1,001 symbols, so the symbols target refuses
+it. `lenprefix` refuses gol and scc, which use `Range`.
 
-| stone | size | value paths | `evalI` | `execZ` | C++ | Rust | Rust untabled | C++ / Rust | `evalI` / Rust |
+**Every target**, summed over the workloads all three pass:
+
+| target | workloads | C++ | Rust before | Rust | before / now | C++ / Rust (total) | C++ / Rust (per workload) | Rust faster on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| symbols | 25 | 102.7 | 73.6 | 73.8 | 1.00× | 1.4× | 1.07× | 16 of 25 |
+| fibonacci | 26 | 694.5 | 435.0 | 382.5 | 1.1× | 1.8× | 1.3× | 15 of 26 |
+| fibonacci-unrolled | 26 | 716.8 | 699.2 | 446.9 | 1.6× | 1.6× | 1.4× | 20 of 26 |
+| cstring | 26 | 214.0 | 334.6 | 255.7 | 1.3× | 0.84× | 0.91× | 8 of 26 |
+| cstring-unrolled | 26 | 195.9 | 173.8 | 172.3 | 1.01× | 1.1× | 1.1× | 14 of 26 |
+| interned4 | 26 | 415.6 | 151.0 | 149.2 | 1.01× | 2.8× | 2.1× | 25 of 26 |
+| lenprefix | 18 | 265.2 | 178.5 | 179.9 | 0.99× | 1.5× | 1.6× | 15 of 18 |
+| bits→bytes(fibonacci) | 26 | 678.1 | 433.1 | 382.7 | 1.1× | 1.8× | 1.3× | 14 of 26 |
+| bits→symbols(fibonacci) | 26 | 681.4 | 434.0 | 382.2 | 1.1× | 1.8× | 1.3× | 15 of 26 |
+| bytes→symbols(bits→bytes(fibonacci)) | 26 | 679.7 | 433.3 | 382.3 | 1.1× | 1.8× | 1.3× | 15 of 26 |
+| bytes→bits(cstring) | 26 | 2,269 | 877.9 | 778.0 | 1.1× | 2.9× | 3.0× | 26 of 26 |
+| bytes→symbols(cstring) | 26 | 229.9 | 327.6 | 257.2 | 1.3× | 0.89× | 0.90× | 10 of 26 |
+| bytes→bits(interned4) | 26 | 4,653 | 1,011 | 998.0 | 1.01× | 4.7× | 4.7× | 26 of 26 |
+| **all thirteen** | | 11,796 | 5,562 | 4,841 | 1.1× | 2.4× | | |
+
+In total Rust is 1.15× faster than before, and 2.4× faster than C++. C++ gained more from the same
+front end (1.17× in total, 1.28× per workload): in `cstring` and bytes→symbols(cstring) it now takes
+0.84× and 0.89× of Rust's time in total, and in the fibonacci targets Rust is faster on about 15 of 26
+workloads, where it was faster on 25. Where Rust is slowest against C++ per workload — the
+microsecond pipelines, gol, puzzle3-full, and n-queens and datalog-sn in `cstring`, n-queens in
+`fibonacci` — the work is many small operations, which C++'s lazy views fuse into one walk.
+
+In the symbols target:
+
+| stone | size | value paths | C++ | sd | Rust before | Rust | sd | before / now | C++ / Rust |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aunt | pipeline | 3 | 0.151 | 0.0843 | 0.0016 | 0.0035 | 0.0035 | 0.46× | 43.4× |
-| aunt | 200 people | 772 | 0.889 | 0.555 | 0.278 | 0.325 | 0.333 | 0.85× | 2.7× |
-| datalog-sn | pipeline | 6 | 0.0691 | 0.0520 | 0.0020 | 0.0062 | 0.0043 | 0.33× | 11.1× |
-| datalog-sn | chain 32 | 496 | 0.567 | 0.569 | 0.384 | 0.477 | 0.457 | 0.81× | 1.2× |
-| datalog-sn | random 64/96 | 998 | 0.634 | 0.609 | 0.317 | 0.463 | 0.458 | 0.68× | 1.4× |
-| gol | pipeline | 3 | 0.478 | 0.217 | 0.0286 | 0.0467 | 0.0553 | 0.61× | 10.2× |
-| gol | glider | 5 | 0.164 | 0.159 | 0.0430 | 0.0737 | 0.0879 | 0.58× | 2.2× |
-| gol | soup 8x8 | 23 | 0.596 | 0.594 | 0.185 | 0.304 | 0.373 | 0.61× | 2.0× |
-| gol | soup 16x16 | 92 | 2.146 | 2.141 | 0.681 | 1.029 | 1.296 | 0.66× | 2.1× |
-| puzzle15 | pipeline | 2 | 6.021 | 4.588 | 0.244 | 0.300 | 0.235 | 0.81× | 20.1× |
-| puzzle15 | layer 4 | 64 | 117.8 | 118.6 | 4.525 | 5.315 | 4.642 | 0.85× | 22.2× |
-| puzzle15 | layer 8 | 1,158 | 2,218 | 2,218 | 93.5 | 101.3 | 84.2 | 0.92× | 21.9× |
-| temperature | pipeline | 9 | 0.0006 | 0.0157 | 0.0004 | 0.0005 | 0.0005 | 0.79× | 1.1× |
-| temperature | 256 cells | 129 | 0.0001 | 0.0089 | 0.0010 | 0.0008 | 0.0008 | 1.2× | 0.17× |
-| temperature | 4096 cells | 2,049 | 0.0002 | 0.0032 | 0.0013 | 0.0010 | 0.0010 | 1.2× | 0.15× |
-| temperature | NOAA slice | 1,152 | 0.0012 | 0.0024 | 0.0003 | 0.0002 | 0.0003 | 1.1× | 5.0× |
-| nqueens | pipeline | 32 | 0.673 | 0.561 | 0.0700 | 0.104 | 0.106 | 0.67× | 6.5× |
-| nqueens | n=6 | 144 | 1.766 | 1.760 | 0.452 | 0.568 | 1.451 | 0.80× | 3.1× |
-| nqueens | n=8 | 5,888 | 33.9 | 33.9 | 5.946 | 5.206 | 25.7 | 1.1× | 6.5× |
-| puzzle3-full | pipeline | 12 | 7.810 | 7.802 | 0.104 | 0.186 | 0.616 | 0.56× | 42.0× |
-| puzzle3-full | 2x3 | 360 | 1,450 | 1,444 | 4.244 | 8.150 | 88.9 | 0.52× | 177.9× |
-| scc | g3 | 6 | 0.272 | 0.221 | 0.0175 | 0.0427 | 0.0223 | 0.41× | 6.4× |
-| scc | cycles 8x8 | 56 | 5.268 | 5.328 | 0.523 | 0.515 | 0.498 | 1.0× | 10.2× |
-| scc | random 64/128 | 41 | 1.052 | 1.043 | 0.141 | 0.161 | 0.132 | 0.88× | 6.5× |
-| scc | random 256/384 | 88 | 9.793 | 9.869 | 1.130 | 1.111 | 0.914 | 1.0× | 8.8× |
-
-Over these 25 workloads Rust takes 125.7 ms, C++ 112.8 ms, `evalI` 3,858 ms and `execZ` 3,851 ms: 31×
-faster than either JVM executor in total, and 5.3× and 7.3× per workload (geometric means); C++ is
-1.35× faster per workload.
-
-**Every target**, summed over the workloads both back-ends pass:
-
-| target | C++ (ms) | Rust (ms) | C++ / Rust (total) | C++ / Rust (per workload) | Rust faster on |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| symbols | 112.8 | 125.7 | 0.90× | 0.74× | 6 of 25 |
-| fibonacci | 1,663 | 1,285 | 1.3× | 0.98× | 9 of 26 |
-| fibonacci-unrolled | 1,772 | 1,568 | 1.1× | 0.95× | 7 of 26 |
-| cstring | 451.9 | 610.2 | 0.74× | 0.68× | 4 of 26 |
-| cstring-unrolled | 490.5 | 649.8 | 0.75× | 0.69× | 4 of 26 |
-| interned4 | 527.7 | 442.7 | 1.2× | 1.37× | 20 of 26 |
-| interned1 | 113.1 | 124.2 | 0.91× | 0.74× | 6 of 25 |
-| bits→bytes(fibonacci) | 1,681 | 1,284 | 1.3× | 0.98× | 9 of 26 |
-| bits→symbols(fibonacci) | 1,685 | 1,282 | 1.3× | 0.98× | 9 of 26 |
-| bytes→symbols(bits→bytes(fibonacci)) | 1,681 | 1,282 | 1.3× | 0.98× | 9 of 26 |
-| bytes→bits(cstring) | 7,416 | 3,641 | 2.0× | 2.04× | 21 of 26 |
-| bytes→symbols(cstring) | 450.5 | 609.3 | 0.74× | 0.67× | 4 of 26 |
-| bytes→bits(interned4) | 7,153 | 4,375 | 1.6× | 3.24× | 26 of 26 |
-| **all thirteen** | 25,199 | 17,280 | 1.5× | | |
+| aunt | pipeline | 3 | 0.0016 | 69% | 0.0024 | 0.0024 | 81% | 1.01× | 0.68× |
+| aunt | 200 people | 772 | 0.291 | 5% | 0.186 | 0.186 | 9% | 1.00× | 1.6× |
+| datalog-sn | pipeline | 6 | 0.0017 | 113% | 0.0031 | 0.0033 | 55% | 0.96× | 0.52× |
+| datalog-sn | chain 32 | 496 | 0.303 | 3% | 0.289 | 0.292 | 4% | 0.99× | 1.04× |
+| datalog-sn | random 64/96 | 998 | 0.278 | 6% | 0.254 | 0.254 | 7% | 1.00× | 1.10× |
+| gol | pipeline | 3 | 0.0119 | 46% | 0.0270 | 0.0258 | 13% | 1.04× | 0.46× |
+| gol | glider | 5 | 0.0202 | 16% | 0.0426 | 0.0425 | 5% | 1.00× | 0.48× |
+| gol | soup 8x8 | 23 | 0.0988 | 9% | 0.180 | 0.176 | 6% | 1.02× | 0.56× |
+| gol | soup 16x16 | 92 | 0.369 | 11% | 0.612 | 0.624 | 2% | 0.98× | 0.59× |
+| puzzle15 | pipeline | 2 | 0.208 | 16% | 0.148 | 0.152 | 34% | 0.97× | 1.4× |
+| puzzle15 | layer 4 | 64 | 4.418 | 0% | 3.241 | 3.239 | 1% | 1.00× | 1.4× |
+| puzzle15 | layer 8 | 1,158 | 88.3 | 4% | 59.6 | 59.7 | 0% | 1.00× | 1.5× |
+| temperature | pipeline | 9 | 0.0004 | 75% | 0.0004 | 0.0004 | 55% | 0.96× | 0.98× |
+| temperature | 256 cells | 129 | 0.0011 | 59% | 0.0007 | 0.0007 | 25% | 0.99× | 1.5× |
+| temperature | 4096 cells | 2,049 | 0.0014 | 21% | 0.0009 | 0.0010 | 26% | 0.99× | 1.5× |
+| temperature | NOAA slice | 1,152 | 0.0003 | 83% | 0.0001 | 0.0001 | 67% | 1.00× | 1.7× |
+| nqueens | pipeline | 32 | 0.0719 | 14% | 0.0537 | 0.0535 | 23% | 1.00× | 1.3× |
+| nqueens | n=6 | 144 | 0.336 | 6% | 0.243 | 0.244 | 15% | 1.00× | 1.4× |
+| nqueens | n=8 | 5,888 | 2.925 | 2% | 2.260 | 2.327 | 3% | 0.97× | 1.3× |
+| puzzle3-full | pipeline | 12 | 0.0772 | 11% | 0.0999 | 0.0972 | 27% | 1.03× | 0.79× |
+| puzzle3-full | 2x3 | 360 | 3.935 | 1% | 5.862 | 5.859 | 0% | 1.00× | 0.67× |
+| scc | g3 | 6 | 0.0149 | 37% | 0.0130 | 0.0132 | 36% | 0.98× | 1.1× |
+| scc | cycles 8x8 | 56 | 0.244 | 3% | 0.117 | 0.117 | 9% | 1.00× | 2.1× |
+| scc | random 64/128 | 41 | 0.112 | 13% | 0.0547 | 0.0551 | 20% | 0.99× | 2.0× |
+| scc | random 256/384 | 88 | 0.642 | 2% | 0.334 | 0.335 | 8% | 1.00× | 1.9× |
 
 **Per stone**, Rust's time and (in brackets) C++'s time over Rust's, in six targets:
 
 | stone | size | symbols | fibonacci | cstring | interned4 | bytes→bits(cstring) | bytes→bits(interned4) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| aunt | pipeline | 0.0035 (0.46×) | 0.0344 (0.48×) | 0.0285 (0.46×) | 0.0090 (1.2×) | 0.155 (0.99×) | 0.0469 (2.3×) |
-| aunt | 200 people | 0.325 (0.85×) | 4.820 (0.78×) | 2.222 (0.67×) | 1.015 (1.1×) | 11.0 (0.94×) | 2.703 (3.7×) |
-| aunt | 1000 people | — | 30.0 (0.83×) | 12.8 (0.69×) | 7.289 (0.86×) | 62.6 (1.1×) | 14.1 (3.8×) |
-| datalog-sn | pipeline | 0.0062 (0.33×) | 0.0235 (0.39×) | 0.0155 (0.35×) | 0.0123 (0.64×) | 0.0428 (0.99×) | 0.0684 (1.5×) |
-| datalog-sn | chain 32 | 0.477 (0.81×) | 2.221 (0.62×) | 1.764 (0.35×) | 0.761 (1.5×) | 3.280 (1.5×) | 3.954 (2.7×) |
-| datalog-sn | random 64/96 | 0.463 (0.68×) | 2.799 (0.57×) | 1.649 (0.42×) | 0.658 (1.6×) | 4.191 (1.1×) | 3.494 (2.5×) |
-| gol | pipeline | 0.0467 (0.61×) | 0.158 (0.88×) | 0.102 (0.58×) | 0.0734 (1.5×) | 0.270 (2.5×) | 0.240 (4.9×) |
-| gol | glider | 0.0737 (0.58×) | 0.255 (0.82×) | 0.169 (0.55×) | 0.120 (1.4×) | 0.478 (2.3×) | 0.474 (4.0×) |
-| gol | soup 8x8 | 0.304 (0.61×) | 1.068 (1.1×) | 0.632 (0.61×) | 0.480 (1.5×) | 1.930 (2.3×) | 1.783 (4.1×) |
-| gol | soup 16x16 | 1.029 (0.66×) | 4.117 (1.1×) | 2.489 (0.69×) | 1.650 (1.4×) | 7.790 (2.4×) | 6.513 (4.0×) |
-| puzzle15 | pipeline | 0.300 (0.81×) | 3.542 (1.0×) | 1.789 (0.65×) | 1.026 (1.1×) | 7.731 (1.9×) | 8.527 (1.4×) |
-| puzzle15 | layer 4 | 5.315 (0.85×) | 59.3 (1.1×) | 28.8 (0.68×) | 17.5 (1.1×) | 161.0 (1.9×) | 176.7 (1.4×) |
-| puzzle15 | layer 8 | 101.3 (0.92×) | 1,073 (1.4×) | 504.0 (0.76×) | 375.1 (1.2×) | 3,103 (2.1×) | 3,619 (1.7×) |
-| temperature | pipeline | 0.0005 (0.79×) | 0.0007 (3.4×) | 0.0005 (1.7×) | 0.0007 (2.6×) | 0.0008 (10.4×) | 0.0010 (15.9×) |
-| temperature | 256 cells | 0.0008 (1.2×) | 0.0009 (4.6×) | 0.0008 (2.6×) | 0.0009 (3.9×) | 0.0012 (12.4×) | 0.0016 (18.4×) |
-| temperature | 4096 cells | 0.0010 (1.2×) | 0.0013 (5.7×) | 0.0010 (2.9×) | 0.0012 (4.5×) | 0.0017 (15.1×) | 0.0021 (22.5×) |
-| temperature | NOAA slice | 0.0002 (1.1×) | 0.0003 (4.3×) | 0.0002 (1.9×) | 0.0003 (3.9×) | 0.0003 (13.6×) | 0.0004 (24.3×) |
-| nqueens | pipeline | 0.104 (0.67×) | 0.462 (0.80×) | 0.285 (0.55×) | 0.196 (1.2×) | 1.055 (1.7×) | 1.086 (2.4×) |
-| nqueens | n=6 | 0.568 (0.80×) | 3.952 (0.91×) | 1.804 (0.68×) | 1.235 (1.3×) | 7.485 (1.7×) | 9.619 (2.2×) |
-| nqueens | n=8 | 5.206 (1.1×) | 44.1 (1.1×) | 18.7 (0.83×) | 12.6 (1.8×) | 115.2 (1.6×) | 163.3 (2.3×) |
-| puzzle3-full | pipeline | 0.186 (0.56×) | 1.039 (0.65×) | 0.711 (0.52×) | 0.499 (0.84×) | 3.389 (1.5×) | 6.241 (1.4×) |
-| puzzle3-full | 2x3 | 8.150 (0.52×) | 35.8 (0.71×) | 22.7 (0.45×) | 18.0 (0.98×) | 115.0 (1.3×) | 338.0 (1.0×) |
-| scc | g3 | 0.0427 (0.41×) | 0.263 (0.42×) | 0.124 (0.34×) | 0.0877 (0.73×) | 0.377 (0.86×) | 0.403 (2.1×) |
-| scc | cycles 8x8 | 0.515 (1.0×) | 3.165 (0.44×) | 2.289 (0.42×) | 1.288 (1.1×) | 7.661 (0.94×) | 4.317 (2.6×) |
-| scc | random 64/128 | 0.161 (0.88×) | 2.180 (0.64×) | 1.097 (0.58×) | 0.400 (1.0×) | 4.419 (1.3×) | 2.353 (2.1×) |
-| scc | random 256/384 | 1.111 (1.0×) | 12.5 (0.65×) | 6.090 (0.56×) | 2.771 (0.92×) | 22.5 (1.3×) | 12.7 (1.8×) |
+| aunt | pipeline | 0.0024 (0.68×) | 0.0090 (0.71×) | 0.0066 (0.93×) | 0.0061 (1.2×) | 0.0228 (2.2×) | 0.0310 (2.1×) |
+| aunt | 200 people | 0.186 (1.6×) | 1.811 (1.08×) | 0.802 (1.2×) | 0.421 (1.5×) | 2.564 (2.5×) | 2.544 (2.5×) |
+| aunt | 1000 people | — | 10.8 (1.3×) | 4.557 (1.2×) | 2.729 (1.5×) | 15.0 (2.8×) | 13.5 (2.7×) |
+| datalog-sn | pipeline | 0.0033 (0.52×) | 0.0050 (0.92×) | 0.0050 (0.62×) | 0.0046 (1.3×) | 0.0094 (3.0×) | 0.0190 (3.1×) |
+| datalog-sn | chain 32 | 0.292 (1.04×) | 0.893 (1.05×) | 0.803 (0.58×) | 0.372 (2.2×) | 1.507 (2.2×) | 1.917 (3.3×) |
+| datalog-sn | random 64/96 | 0.254 (1.10×) | 1.386 (0.87×) | 0.800 (0.68×) | 0.394 (1.7×) | 2.025 (1.8×) | 1.984 (2.5×) |
+| gol | pipeline | 0.0258 (0.46×) | 0.0534 (0.65×) | 0.0423 (0.42×) | 0.0391 (0.99×) | 0.0668 (1.8×) | 0.0747 (3.7×) |
+| gol | glider | 0.0425 (0.48×) | 0.0851 (0.69×) | 0.0704 (0.50×) | 0.0631 (1.1×) | 0.112 (2.1×) | 0.126 (4.1×) |
+| gol | soup 8x8 | 0.176 (0.56×) | 0.394 (0.89×) | 0.300 (0.52×) | 0.266 (1.2×) | 0.464 (2.3×) | 0.490 (4.8×) |
+| gol | soup 16x16 | 0.624 (0.59×) | 1.402 (1.2×) | 1.140 (0.64×) | 0.904 (1.3×) | 1.710 (2.8×) | 1.693 (5.1×) |
+| puzzle15 | pipeline | 0.152 (1.4×) | 0.755 (1.5×) | 0.479 (0.97×) | 0.318 (2.4×) | 1.527 (2.5×) | 2.050 (3.0×) |
+| puzzle15 | layer 4 | 3.239 (1.4×) | 16.4 (1.5×) | 10.7 (0.82×) | 6.744 (2.3×) | 34.6 (2.2×) | 45.2 (3.3×) |
+| puzzle15 | layer 8 | 59.7 (1.5×) | 281.6 (2.1×) | 184.4 (0.94×) | 121.7 (3.0×) | 606.7 (3.2×) | 822.5 (5.1×) |
+| temperature | pipeline | 0.0004 (0.98×) | 0.0006 (3.9×) | 0.0004 (2.7×) | 0.0006 (3.8×) | 0.0007 (14.5×) | 0.0008 (21.8×) |
+| temperature | 256 cells | 0.0007 (1.5×) | 0.0009 (5.1×) | 0.0007 (3.3×) | 0.0008 (5.0×) | 0.0010 (16.9×) | 0.0014 (23.3×) |
+| temperature | 4096 cells | 0.0010 (1.5×) | 0.0012 (6.0×) | 0.0009 (3.6×) | 0.0012 (5.2×) | 0.0015 (18.6×) | 0.0019 (27.0×) |
+| temperature | NOAA slice | 0.0001 (1.7×) | 0.0003 (4.8×) | 0.0001 (3.3×) | 0.0003 (5.1×) | 0.0002 (21.4×) | 0.0003 (28.5×) |
+| nqueens | pipeline | 0.0535 (1.3×) | 0.141 (1.2×) | 0.118 (0.74×) | 0.0800 (2.5×) | 0.202 (2.5×) | 0.254 (6.1×) |
+| nqueens | n=6 | 0.244 (1.4×) | 2.273 (0.64×) | 1.721 (0.41×) | 0.396 (2.4×) | 3.102 (1.3×) | 1.901 (4.3×) |
+| nqueens | n=8 | 2.327 (1.3×) | 41.9 (0.49×) | 32.6 (0.31×) | 4.051 (2.4×) | 56.9 (1.08×) | 22.6 (4.2×) |
+| puzzle3-full | pipeline | 0.0972 (0.79×) | 0.398 (0.82×) | 0.332 (0.69×) | 0.166 (1.7×) | 0.882 (1.9×) | 0.901 (2.7×) |
+| puzzle3-full | 2x3 | 5.859 (0.67×) | 18.6 (0.97×) | 14.6 (0.61×) | 9.498 (1.4×) | 44.4 (1.6×) | 74.6 (1.9×) |
+| scc | g3 | 0.0132 (1.1×) | 0.0496 (1.02×) | 0.0298 (0.68×) | 0.0264 (2.2×) | 0.0748 (1.9×) | 0.126 (3.9×) |
+| scc | cycles 8x8 | 0.117 (2.1×) | 0.727 (0.89×) | 0.534 (0.81×) | 0.291 (2.0×) | 1.481 (2.2×) | 1.380 (3.1×) |
+| scc | random 64/128 | 0.0551 (2.0×) | 0.440 (1.5×) | 0.252 (1.3×) | 0.117 (2.8×) | 0.754 (3.1×) | 0.701 (4.2×) |
+| scc | random 256/384 | 0.335 (1.9×) | 2.423 (1.5×) | 1.288 (1.3×) | 0.619 (2.4×) | 3.945 (3.1×) | 3.406 (3.5×) |
 
 The trie is fastest where the programs are many loops over narrow branching (the bit-level targets:
-1.6–2.0× in total, up to 24× on temperature) or where values are large and shared (n-queens n=8,
-temperature). The C++ back-end is fastest
-on microsecond workloads and on cstring's decoders, whose chains of small operations its lazy views
-fuse into one walk ([docs/PATHMAP.md](../../docs/PATHMAP.md) §7).
+1.6–4.7× in total, up to 28× on temperature) or where values are large and shared (n-queens and
+puzzle15 in interned4). C++ is faster on microsecond workloads and where the cstring decoders' chains
+of small operations stay chains ([docs/PATHMAP.md](../../docs/PATHMAP.md) §8).

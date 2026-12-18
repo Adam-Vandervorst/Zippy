@@ -18,11 +18,18 @@ import scala.collection.mutable
  *  functions (conjugated with `encode`/`decode`).
  *
  *  FIRST-ITEM.  `Iteration`, `TailsUnion`, `TailsIntersection` and `Fold` look at ONE source item, which
- *  is a whole codeword of target items.  How they are translated depends on the code's [[Peel]]:
+ *  is a whole codeword of target items (an `Iteration` whose body reads neither its head nor its rest
+ *  looks at none: it is translated to one over the target's first items, since a codeword is never
+ *  empty).  How they are translated depends on the code's [[Peel]]:
  *
  *    - `Width(1)` (letter-to-letter: bits<->bytes<->symbols injections) — they translate to themselves.
  *    - `Width(n)` (bytes->bits with n = 8, interned bytes with n = 4) — n nested one-item operations,
  *      binding the n items separately and substituting their concatenation for the source `symbol`.
+ *    - `LengthPrefixed` (a length byte, then the symbol) — `Iteration` and `TailsIntersection` as for an
+ *      automaton, whose state is the number of bytes still to read (so its routines count down, and
+ *      none recurses); `TailsUnion` drops a length byte `n` and `n` bytes, `⋃ₙ TUⁿ(x / n)`, which a
+ *      chain from the longest length down builds with one target `TailsUnion` per length:
+ *      `TU(… TU(TU(x / m) ∪ x / (m-1)) …) ∪ x / 0`, as PathMap's own `join_k_path_into(n)` would.
  *    - `Automaton` (Fibonacci bits, NUL-terminated bytes) — a family of DECODER ROUTINES, one per
  *      automaton state, that dispatch on the next target item with an ordinary one-item `Iteration`
  *      (guarded by `Restriction` to that item) and recurse until the codeword is accepted.  The source
@@ -55,7 +62,10 @@ import scala.collection.mutable
  *
  *      §fold(acc; S) = (S <| Range(Head(S), 1, 2)).iter(h, rest, body \/ §fold(update; S \| {h}))
  *
- *  and that routine is translated like any other.  docs/WORDS.md has the correctness argument. */
+ *  and that routine is translated like any other.  docs/WORDS.md has the correctness argument.
+ *
+ *  `Range`, and `Fold` through it, need an order-preserving code; under any other ([[LengthPrefixCode]])
+ *  translating them throws [[Translate.Unordered]]. */
 final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
   import WSpace.*
 
@@ -139,7 +149,9 @@ final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
       case Wrap(x, q) => Wrap(space(x), path(q))
       case Unwrap(x, q) => Unwrap(space(x), path(q))
       case Fixpoint(init, r, body) => Fixpoint(space(init), r, space(body))
-      case Range(x, lo, hi) => Range(space(x), lo, hi)
+      case Range(x, lo, hi) =>
+        if !code.orderPreserving then throw Translate.Unordered(code.name)
+        Range(space(x), lo, hi)
       case GroundedPS(q, f) => GroundedPS(path(q), lift(f)((w: B) => f(code.decode(w)).map(code.encode)))
       case GroundedSS(x, f) => GroundedSS(space(x), lift(f)((v: Set[B]) => f(v.map(code.decode)).map(code.encode)))
       // the first-item constructors draw fresh names, so they are memoized: equal source terms must get
@@ -158,9 +170,17 @@ final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
 
     private def iteration(it: Iteration[A]): WSpace[B] =
       val Iteration(src, h, rest, body) = it
+      // A BODY THAT READS NEITHER BINDER reads no item: the loop is the body if the source has a group,
+      // and ∅ otherwise (a test, Plan.test).  Every code maps a symbol to a non-empty codeword and ε to
+      // ε, so the source has a group iff its translation has one, and the loop is one over the target's
+      // first items, with no codeword decoded (and no order needed: a guard is such a loop)
+      val (fr, fm) = WSpaces.free(body)
+      if !fr.exists(_.s == h.s) && !fm.exists(_.s == rest.s) then
+        return Iteration(space(src), any, SpaceMention("_"), space(body))
       code.peel match
         case Peel.Width(n) => widthIteration(n, space(src), h, rest, space(body))
         case a @ Peel.Automaton(_, _, _) => site(a, h, rest, body).call(space(src))
+        case Peel.LengthPrefixed(_, a) => site(a, h, rest, body).call(space(src))
 
     /** n nested one-item iterations; the source `symbol` is the concatenation of the n bound items */
     private def widthIteration(n: Int, src: WSpace[B], h: PathRef, rest: SpaceMention, body: WSpace[B]): WSpace[B] =
@@ -261,6 +281,26 @@ final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
 
     private def tailsUnion(x: WSpace[B]): WSpace[B] = code.peel match
       case Peel.Width(n) => (1 to n).foldLeft(x)((s, _) => TailsUnion(s))
+      case Peel.LengthPrefixed(_, a) =>
+        // one routine, so that its argument is evaluated once and read once per length
+        val entry = tu.getOrElse {
+          val sP = SpaceMention(fresh("§s"))
+          val name = RoutinePtr(fresh("§tails∪"))
+          // the length bytes, by length: `Is(c) -> Go(n)` reads n more bytes, `Is(c) -> Accept` none
+          val lengths = a.edges(a.start).collect {
+            case Edge(Guard.Is(c), Next.Go(n)) => n -> c
+            case Edge(Guard.Is(c), Next.Accept) => 0 -> c
+          }.toMap
+          val chain = (lengths.keys.max to 0 by -1).foldLeft(Empty(): WSpace[B]) { (longer, n) =>
+            val dropped = if longer == Empty() then Empty() else TailsUnion(longer)
+            lengths.get(n).map(c => Unwrap(Mention(sP), WPath.Constant(c))) match
+              case Some(here) => if dropped == Empty() then here else Union(dropped, here)
+              case None => dropped
+          }
+          emit(WRoutine(name, Vector(), Vector(sP), chain))
+          tu = Some(name); name
+        }
+        Call(entry, Vector(), Vector(x))
       case a @ Peel.Automaton(_, _, _) =>
         val entry = tu.getOrElse {
           val sP = SpaceMention(fresh("§s"))
@@ -285,23 +325,26 @@ final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
 
     private def tailsIntersection(x: WSpace[B]): WSpace[B] = code.peel match
       case Peel.Width(n) => widthTailsIntersection(x, n)
-      case a @ Peel.Automaton(_, _, _) =>
-        val entry = ti.getOrElse {
-          val sP = SpaceMention(fresh("§s"))
-          val e = family(fresh("§tails∩"), a, _ => Vector(), Vector(sP)) { (q, _, next) =>
-            val ys = a.edges(q).flatMap { edge =>
-              val r = SpaceMention(fresh("§r"))
-              val (sub, b, item) = guarded(edge.guard, Mention(sP), bindItem = true)
-              val k: Option[WSpace[B]] = edge.next match
-                case Next.Go(q2) => next(q2).map(rp => Call(rp, Vector(), Vector(Mention(r))))
-                case Next.Accept => Some(Mention(r))
-              k.map(k => Iteration(sub, b, r, tagged(item, k)))
-            }
-            if ys.isEmpty then Empty() else intersectTagged(ys.reduce(Union(_, _)))
+      case Peel.LengthPrefixed(_, a) => automatonTailsIntersection(x, a)
+      case a @ Peel.Automaton(_, _, _) => automatonTailsIntersection(x, a)
+
+    private def automatonTailsIntersection(x: WSpace[B], a: Peel.Automaton[B]): WSpace[B] =
+      val entry = ti.getOrElse {
+        val sP = SpaceMention(fresh("§s"))
+        val e = family(fresh("§tails∩"), a, _ => Vector(), Vector(sP)) { (q, _, next) =>
+          val ys = a.edges(q).flatMap { edge =>
+            val r = SpaceMention(fresh("§r"))
+            val (sub, b, item) = guarded(edge.guard, Mention(sP), bindItem = true)
+            val k: Option[WSpace[B]] = edge.next match
+              case Next.Go(q2) => next(q2).map(rp => Call(rp, Vector(), Vector(Mention(r))))
+              case Next.Accept => Some(Mention(r))
+            k.map(k => Iteration(sub, b, r, tagged(item, k)))
           }
-          ti = Some(e); e
+          if ys.isEmpty then Empty() else intersectTagged(ys.reduce(Union(_, _)))
         }
-        Call(entry, Vector(), Vector(x))
+        ti = Some(e); e
+      }
+      Call(entry, Vector(), Vector(x))
 
     /** ⋂ over n-item heads = ⋂ over the first item of (⋂ over the remaining n-1 items) */
     private def widthTailsIntersection(x: WSpace[B], n: Int): WSpace[B] =
@@ -346,11 +389,17 @@ final class Translate[A, B](val code: Code[A, B], val unroll: Boolean = false):
 
 
 object Translate:
+  /** `Range` or `Fold` under a code that is not order-preserving */
+  final class Unordered(code: String) extends UnsupportedOperationException(s"$code is not order-preserving: Range and Fold have no translation")
+
   /** Zippy_symbols -> Zippy_bits by interned Fibonacci codewords */
   def symbolsToBits(table: SymbolTable, unroll: Boolean = false): Translate[PathValue, Bits] = Translate(FibonacciCode(table), unroll)
   /** Zippy_symbols -> Zippy_bytes by NUL-terminated text; unrolling needs the table's longest symbol */
   def symbolsToBytes(table: Option[SymbolTable] = None, unroll: Boolean = false): Translate[PathValue, Bytes] =
     Translate(table.fold(CStringCode.unbounded)(CStringCode.bounded), unroll)
+  /** Zippy_symbols -> Zippy_bytes by length-prefixed spellings of at most `maxBytes` bytes */
+  def symbolsToLengthPrefixed(maxBytes: Int = 255, spelling: LengthPrefixCode.Spelling = LengthPrefixCode.Spelling.Text): Translate[PathValue, Bytes] =
+    Translate(LengthPrefixCode(maxBytes, spelling))
   /** Zippy_symbols -> Zippy_bytes by fixed-width interned ids */
   def symbolsToInternedBytes(table: SymbolTable, width: Int = 4): Translate[PathValue, Bytes] = Translate(InternedBytesCode(table, width))
   val bitsToBytes: Translate[Bits, Bytes] = Translate(BitsAsBytes)

@@ -41,6 +41,7 @@ namespace zf {
 using Label = int32_t;
 using S = int32_t;                      // a materialized space: a state of the store
 constexpr S kEmpty = -1;                // the empty space has no state
+constexpr S kUnset = -2;                // a lazy value not computed yet (Plan.lazyNodes)
 
 // What an evaluation can end in besides a value.  `kind` is one of budget, stack, unbound, routine,
 // crosscheck, input.
@@ -163,7 +164,6 @@ struct Edge {
 struct Config {
   bool crosscheck = false;              // check every materialization against OpenFst's algorithms
   bool lib = false;                     // materialize with OpenFst's algorithms instead
-  bool memo = true;                     // table Iteration bodies and routine calls
   int64_t steps = 2'000'000'000;        // steps per evaluation
   int64_t millis = 20'000;              // wall clock per evaluation
   int64_t max_states = 400'000'000;     // store size per evaluation
@@ -215,10 +215,20 @@ class Store {
     return a;
   }
   S range(S a, int lo, int hi);                     // Range: the canonical-order slice
+  S take(S a, uint64_t from, uint64_t until);       // Range, its bounds normalized: ranks [from, until)
+  S heads(S a);                                     // a's heads: one path per arc of its root
   uint64_t count(S s);
 
   // -- runner support
   S build(const std::vector<Path>& ps, size_t lo, size_t hi, size_t d);
+  S lit(const std::vector<Path>& ps) { return build(ps, 0, ps.size(), 0); }   // paths in canonical order
+  // the same, from the generated code's arrays: path i is labels [ends[i-1], ends[i]) of `data`
+  S lit(const Label* data, const uint32_t* ends, size_t n) {
+    std::vector<Path> ps;
+    ps.reserve(n);
+    for (size_t i = 0; i < n; ++i) ps.emplace_back(data + (i ? ends[i - 1] : 0), (i ? ends[i] - ends[i - 1] : ends[0]));
+    return lit(ps);
+  }
   template <class F> void paths(S s, F&& emit) const;
   void start(int64_t deadline_ns) { work_ = 0; deadline_ = deadline_ns; }
 
@@ -985,29 +995,36 @@ class Acc {
   S done();
 };
 
-// a table key: a site, then whatever the tabled computation reads
-class Key : public SmallVec<int32_t, 16> {
- public:
-  explicit Key(int32_t site) { push_back(site); }
-  void add(S s) { push_back(s); }
-  void add(const Path& p) { push_back(int32_t(p.size())); for (Label l : p) push_back(l); }
-};
+// whether a stored space has a group: a path of one label or more
+inline bool has_groups(const Store& st, S s) { return s != kEmpty && st.narcs(s) > 0; }
+
+// a test (Plan.scala's `test`): whether a stored space has a path of `k` labels or more — a search
+// that stops at the first
+inline bool has_depth(Store& st, S s, int k) {
+  if (k <= 1) return has_groups(st, s);
+  for (Arcs it(st, s); it.next();)
+    if (has_depth(st, it.target, k - 1)) return true;
+  return false;
+}
+
+// the same test of `s <| ls` (`keep`) or `s \| ls` for one-label paths `ls`: over `s`'s own arcs, those
+// with (or without) a label of `ls`, so neither operation is computed
+inline bool has_depth_in(Store& st, S s, int k, std::initializer_list<Label> ls, bool keep) {
+  for (Arcs it(st, s); it.next();) {
+    bool in = false;
+    for (Label l : ls) in = in || l == it.label;
+    if (in == keep && (k <= 1 || has_depth(st, it.target, k - 1))) return true;
+  }
+  return false;
+}
 
 // ---- one evaluation --------------------------------------------------------------------------------
 
 struct Rt {
   Store st;
-  std::vector<Path> consts;             // path constants K(i)
-  std::vector<S> lits;                  // literal spaces L(i), built before the clock starts
   std::vector<Path> refs;               // main's free path refs, by name
   std::vector<S> mens;                  // main's free space mentions, by name
   int depth = 0;
-  struct Table;
-  Table* table;
-  Rt();
-  ~Rt();
-  bool look(const Key& k, S& out);      // a tabled result for k
-  void keep(const Key& k, S r);
   void tick() { st.tick(); }
 };
 
@@ -1023,11 +1040,13 @@ struct Frame {
 [[noreturn]] S unbound_space(const char* name);
 [[noreturn]] S no_routine(const char* name);
 
-// One compiled program; its inputs are bound by position (`K`, `L`, `R`, `M` in the data file).
+// One compiled program: `init` builds its literal spaces in the evaluation's store (before the clock
+// starts), `run` evaluates it; its inputs are bound by position (`R`, `M` in the data file).
 struct Program {
   const char* key;
+  void (*init)(Rt&);
   S (*run)(Rt&);
-  int nconsts, nlits, nrefs, nmens;
+  int nrefs, nmens;
 };
 
 // The batch runner: `<binary> <data file> [options]`, see zippy_fst.cc.

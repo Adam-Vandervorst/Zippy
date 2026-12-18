@@ -65,10 +65,6 @@ class PathMapBackendCheck extends FunSuite:
     check("deeper bytes", random(300, 4, byteTerm, 4, (_, _) => Labels.bytes, 0)(using Bytes.alphabet))
   }
 
-  test("without tabling (--no-memo) the values are the same: tabling is an optimisation, not semantics") {
-    check("no-memo", everyDialect(120), Seq("--no-memo"))
-  }
-
   test("routines, the self-call short-cut, folds and Fixpoint, in every target that fits in a byte") {
     var id = 0L
     val programs = handWritten.filterNot(_._1.startsWith("grounded"))
@@ -80,7 +76,6 @@ class PathMapBackendCheck extends FunSuite:
     yield (pl.job, pl.want)
     assert(jobs.size >= programs.size * 12, s"${jobs.size} jobs for ${programs.size} programs")
     check("hand-written", jobs)
-    check("hand-written, untabled", jobs, Seq("--no-memo"))
   }
 
   test("loops outlined into functions of their own (here: every loop past a function's 40th line) give the same values") {
@@ -99,6 +94,62 @@ class PathMapBackendCheck extends FunSuite:
     finally outlineLines = before
   }
 
+  test("a delta Fixpoint's first round reads the whole initial value: an additive step may add to Empty") {
+    val (r, s0) = (SpaceMention("r"), SpaceMention("s0"))
+    val p = WProgram(Fixpoint(Empty[Bits](), r, Union(Mention[Bits](r), Mention[Bits](s0))))
+    val e = WEnv[Bits](Map.empty, Map(s0 -> Set(Bits.parse("01"), Bits.parse("1"))))
+    check("a Fixpoint from Empty", Seq((Job(1, transpile(p, e, Labels.bits), e, Labels.bits), WEval.run(p, e)(using Bits.alphabet))))
+  }
+
+  test("a value no loop around it reads leaves them all: the loops are one search for a deep enough path") {
+    val (x, y, r1, r2, r3) = (SpaceMention("x"), SpaceMention("y"), SpaceMention("r1"), SpaceMention("r2"), SpaceMention("r3"))
+    val h = PathRef("_")
+    // `y` under three loops over `x`, and `y` wrapped beside a value that reads the loop's rest
+    val p = WProgram(Union(
+      Iteration(Mention[Bits](x), h, r1, Iteration(Mention[Bits](r1), h, r2, Iteration(Mention[Bits](r2), h, r3, Mention[Bits](y)))),
+      Iteration(Mention[Bits](x), h, r1, Union(Mention[Bits](r1), Wrap(Mention[Bits](y), WPath.Constant(Bits.parse("1")))))))
+    val jobs = Seq(Set("01", "1"), Set("011", "1"), Set.empty[String], Set("", "111")).zipWithIndex.map { (xs, i) =>
+      val e = WEnv[Bits](Map.empty, Map(x -> xs.map(s => if s.isEmpty then Bits.empty else Bits.parse(s)),
+                                        y -> Set(Bits.parse("10"), Bits.parse("0"))))
+      (Job(i, transpile(p, e, Labels.bits), e, Labels.bits), WEval.run(p, e)(using Bits.alphabet))
+    }
+    check("a value hoisted out of every loop", jobs)
+    val code = jobs.head._1.t.code
+    assert(code.contains("zp::has_depth(") && !code.contains("for h"), s"the loops are still walked:\n$code")
+  }
+
+  test("a value hoisted out of loops is computed the first time a body that may not run needs it (Plan.lazyNodes)") {
+    val (x, y, r1, r2, r3) = (SpaceMention("x"), SpaceMention("y"), SpaceMention("r1"), SpaceMention("r2"), SpaceMention("r3"))
+    val h = PathRef("_")
+    // `x.iter(_, r1, (r1 <| {1}).iter(_, r2, r2 ∩ y.iter(_, r3, r3)))`: `y`'s TailsUnion leaves both loops, and
+    // only the inner one reads it, which runs at most once per group of `x`
+    val p = WProgram(Iteration(Mention[Bits](x), h, r1,
+      Iteration(Restriction(Mention[Bits](r1), Literal(Set(Bits.parse("1")))), h, r2,
+        Intersection(Mention[Bits](r2), Iteration(Mention[Bits](y), h, r3, Mention[Bits](r3))))))
+    val jobs = Seq(Set("011", "1"), Set.empty[String], Set("11", "110")).zipWithIndex.map { (xs, i) =>
+      val e = WEnv[Bits](Map.empty, Map(x -> xs.map(Bits.parse), y -> Set(Bits.parse("01"), Bits.parse("11"), Bits.parse("0"))))
+      (Job(i, transpile(p, e, Labels.bits), e, Labels.bits), WEval.run(p, e)(using Bits.alphabet))
+    }
+    check("a value computed on first use", jobs)
+    val code = jobs.head._1.t.code
+    assert(code.contains("OnceCell"), s"the hoisted value is computed before the loops:\n$code")
+  }
+
+  test("a routine that is only its self-call is ∅ once its arguments stop changing (Plan.stationary)") {
+    val (g, m, x) = (RoutinePtr("g"), SpaceMention("m"), SpaceMention("x"))
+    // `g(m) = g(TailsUnion(m))`, which `simplify` makes of `TailsUnion({ε}) ∪ g(TailsUnion(m))`: its least
+    // value is ∅, and unmarked the call recursed without end once `m` was ∅ (as `WEval`, which has no
+    // stationary rule, does: the value is given)
+    val body = Call[Bits](g, Vector.empty, Vector(TailsUnion(Mention[Bits](m))))
+    val p = WProgram(Union(Literal(Set(Bits.parse("1"))), Call[Bits](g, Vector.empty, Vector(Mention[Bits](x)))),
+                     Map(g -> WRoutine(g, Vector.empty, Vector(m), body)))
+    val jobs = Seq(Set("011", "1"), Set.empty[String]).zipWithIndex.map { (xs, i) =>
+      val e = WEnv[Bits](Map.empty, Map(x -> xs.map(Bits.parse)))
+      (Job(i, transpile(p, e, Labels.bits), e, Labels.bits), Set(Bits.parse("1")))
+    }
+    check("a bare self-call", jobs)
+  }
+
   test("PathMapBackend.evaluate: one program, any dialect") {
     rt()
     val (_, p, e) = handWritten.find(_._1 == "tc (routine)").get
@@ -115,10 +166,12 @@ class PathMapBackendCheck extends FunSuite:
     intercept[Unsupported](transpile(wide, WEnv.empty[PathValue], Labels.symbolsFor(wide, WEnv.empty[PathValue])))
   }
 
-  test("programs that differ only in their constants share one compiled function") {
+  test("constants and literals are in the code: the only run-time inputs are main's free names") {
     val a = WProgram(Union(Literal(Set(Bits.parse("01"))), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("1")))))
     val b = WProgram(Union(Literal(Set(Bits.parse("1110"), Bits.empty)), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("00")))))
     val e = WEnv[Bits](Map.empty, Map(SpaceMention("x") -> Set(Bits.parse("0"))))
-    assertEquals(transpile(a, e, Labels.bits).code, transpile(b, e, Labels.bits).code)
-    assertNotEquals(transpile(a, e, Labels.bits).consts, transpile(b, e, Labels.bits).consts)
+    val (ta, tb) = (transpile(a, e, Labels.bits), transpile(b, e, Labels.bits))
+    assertNotEquals(ta.code, tb.code)
+    assertEquals((ta.refs, ta.mentions), (Vector.empty, Vector(SpaceMention("x"))))
+    assertEquals((tb.refs, tb.mentions), (ta.refs, ta.mentions))
   }

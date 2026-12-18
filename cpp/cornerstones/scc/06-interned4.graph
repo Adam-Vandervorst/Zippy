@@ -1,5 +1,5 @@
 # cornerstone scc, target interned4: the optimized operation graph of each compiled routine
-== #main(g)
+== #main
 Routine[#main](): space
 0 ExtractSpaceMention[g](): space
 1 Constant[00.00.00.04](): path
@@ -70,7 +70,7 @@ Routine[#main](): space
         3 Singleton[]((4,2)): space
 6 Union[]((0,4), (0,5)): space
 7 Call[scc]((0,2), (0,3), (0,6)): space
-== scc(fwd, bwd, nodes)
+== scc
 Routine[scc](): space
 0 ExtractSpaceMention[fwd](): space
 1 ExtractSpaceMention[bwd](): space
@@ -92,8 +92,26 @@ Routine[scc](): space
         1 ExtractSpaceMention[_](): space
         2 Concat[]((3,2), (4,0)): path
         3 Singleton[]((4,2)): space
-        4 Call[reachable]((0,0), (0,2), (4,3)): space
-        5 Call[reachable]((0,1), (0,2), (4,3)): space
+        4 DeltaFixpoint[reach]((4,3)): space
+          0 ExtractSpaceMention[reach](): space
+          1 Intersection[]((5,0), (0,2)): space
+          2 Restriction[]((0,0), (5,1)): space
+          3 TailsUnion[]((5,2)): space
+          4 TailsUnion[]((5,3)): space
+          5 TailsUnion[]((5,4)): space
+          6 TailsUnion[]((5,5)): space
+          7 Union[]((5,0), (5,6)): space
+          8 Intersection[]((5,7), (0,2)): space
+        5 DeltaFixpoint[reach]((4,3)): space
+          0 ExtractSpaceMention[reach](): space
+          1 Intersection[]((5,0), (0,2)): space
+          2 Restriction[]((0,1), (5,1)): space
+          3 TailsUnion[]((5,2)): space
+          4 TailsUnion[]((5,3)): space
+          5 TailsUnion[]((5,4)): space
+          6 TailsUnion[]((5,5)): space
+          7 Union[]((5,0), (5,6)): space
+          8 Intersection[]((5,7), (0,2)): space
         6 Intersection[]((4,4), (4,5)): space
         7 Subtraction[]((4,6), (4,3)): space
         8 Wrap[]((4,7), (4,2)): space
@@ -107,18 +125,3 @@ Routine[scc](): space
         16 Subtraction[]((4,15), (4,5)): space
         17 Call[scc]((0,0), (0,1), (4,16)): space
         18 Union[]((4,14), (4,17)): space
-== reachable(edges, nodemask, reach)
-Routine[reachable](): space
-0 ExtractSpaceMention[edges](): space
-1 ExtractSpaceMention[nodemask](): space
-2 ExtractSpaceMention[reach](): space
-3 Fixpoint[reach]((0,2)): space
-  0 ExtractSpaceMention[reach](): space
-  1 Intersection[]((1,0), (0,1)): space
-  2 Restriction[]((0,0), (1,1)): space
-  3 TailsUnion[]((1,2)): space
-  4 TailsUnion[]((1,3)): space
-  5 TailsUnion[]((1,4)): space
-  6 TailsUnion[]((1,5)): space
-  7 Union[]((1,0), (1,6)): space
-  8 Intersection[]((1,7), (0,1)): space

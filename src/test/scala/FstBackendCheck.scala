@@ -67,22 +67,77 @@ class FstBackendCheck extends FunSuite:
     check("openfst-lib", everyDialect(120), Seq("--lib"))
   }
 
-  test("without tabling (--no-memo) the values are the same: tabling is an optimisation, not semantics") {
-    check("no-memo", everyDialect(120), Seq("--no-memo"))
+  test("the plan both back-ends compile, interpreted by execT, agrees with WEval in every dialect") {
+    def same[W](what: String, p: WProgram[W], e: WEnv[W], l: Labels[W])(using A: Alphabet[W]): Unit =
+      val (sp, se, label) = asSymbols(p, e, l)
+      val got = Plan.run(plan(sp), se).paths.map(_.items.map(label).toVector)
+      val want = WEval.run(p, e).map(w => l.encode(w).toVector)
+      assertEquals(got, want, what)
+    def randoms[W](n: Int, seed: Long, word: Random => W, depth: Int, labels: (WProgram[W], WEnv[W]) => Labels[W])(using A: Alphabet[W]): Unit =
+      val r = new Random(seed)
+      for i <- 0 until n do
+        val p = WProgram(randProg(depth, Vector("x", "y"), Vector("p"), word, r))
+        val e = randEnv(p, word, r)
+        same(s"random program $i of seed $seed", p, e, labels(p, e))
+    randoms(300, 1, symTerm, 4, Labels.symbolsFor)(using Symbols.alphabet)
+    randoms(300, 2, bitTerm, 4, (_, _) => Labels.bits)(using Bits.alphabet)
+    randoms(300, 3, byteTerm, 3, (_, _) => Labels.bytes)(using Bytes.alphabet)
+    for (what, p, e) <- handWritten.filterNot(_._1.startsWith("grounded")) do
+      same(what, p, e, Labels.symbolsFor(p, e))(using Symbols.alphabet)
+    // an additive step that adds to ∅: a delta Fixpoint's first round reads the whole initial value
+    val (r, s0) = (SpaceMention("r"), SpaceMention("s0"))
+    val fromEmpty = WProgram(Fixpoint(Empty[Bits](), r, Union(Mention[Bits](r), Mention[Bits](s0))))
+    val env0 = WEnv[Bits](Map.empty, Map(s0 -> Set(Bits.parse("01"), Bits.parse("1"))))
+    same("Empty.fix(r, r \\/ s0)", fromEmpty, env0, Labels.bits)(using Bits.alphabet)
+    rt()
+    check("a Fixpoint from Empty", Seq((Job(1, transpile(fromEmpty, env0, Labels.bits), env0, Labels.bits), WEval.run(fromEmpty, env0)(using Bits.alphabet))))
   }
 
   test("routines, the self-call short-cut, folds and Fixpoint, in all thirteen targets") {
     var id = 0L
     val programs = handWritten.filterNot(_._1.startsWith("grounded"))
-    val jobs = for
-      (what, p, e) <- programs
-      out = WEval.run(p, e)(using Symbols.alphabet)
-      pl <- FstRun.plan(WordsOracle.Case(what, p, e, out, 0), 0, FstRun.allTargets.toSet, 1, () => { id += 1; id })._1
-    yield (pl.job, pl.want)
-    assertEquals(jobs.size, programs.size * 13)
+    val planned = for (what, p, e) <- programs yield
+      FstRun.plan(WordsOracle.Case(what, p, e, WEval.run(p, e)(using Symbols.alphabet), 0), 0, FstRun.allTargets.toSet, 1, () => { id += 1; id })
+    val jobs = planned.flatMap(_._1).map(pl => (pl.job, pl.want))
+    // every target runs every program, but for the length-prefix code's refusals of the ones that order
+    // their paths (a Fold), which it cannot translate
+    val refused = planned.flatMap(_._2)
+    assert(refused.forall(_ == ("lenprefix", "translate-unordered")), refused)
+    assertEquals(jobs.size + refused.size, programs.size * 13)
     check("hand-written", jobs)
-    check("hand-written, untabled", jobs, Seq("--no-memo"))
     check("hand-written, cross-checked", jobs, Seq("--crosscheck"))
+  }
+
+  test("a value hoisted out of loops is computed the first time a body that may not run needs it (Plan.lazyNodes)") {
+    val (x, y, r1, r2, r3) = (SpaceMention("x"), SpaceMention("y"), SpaceMention("r1"), SpaceMention("r2"), SpaceMention("r3"))
+    val h = PathRef("_")
+    // `x.iter(_, r1, (r1 <| {1}).iter(_, r2, r2 ∩ y.iter(_, r3, r3)))`: `y`'s TailsUnion leaves both loops, and
+    // only the inner one reads it, which runs at most once per group of `x`
+    val p = WProgram(Iteration(Mention[Bits](x), h, r1,
+      Iteration(Restriction(Mention[Bits](r1), Literal(Set(Bits.parse("1")))), h, r2,
+        Intersection(Mention[Bits](r2), Iteration(Mention[Bits](y), h, r3, Mention[Bits](r3))))))
+    val jobs = Seq(Set("011", "1"), Set.empty[String], Set("11", "110")).zipWithIndex.map { (xs, i) =>
+      val e = WEnv[Bits](Map.empty, Map(x -> xs.map(Bits.parse), y -> Set(Bits.parse("01"), Bits.parse("11"), Bits.parse("0"))))
+      (Job(i, transpile(p, e, Labels.bits), e, Labels.bits), WEval.run(p, e)(using Bits.alphabet))
+    }
+    check("a value computed on first use", jobs)
+    val code = jobs.head._1.t.code
+    assert(code.contains("zf::kUnset"), s"the hoisted value is computed before the loops:\n$code")
+  }
+
+  test("a routine that is only its self-call is ∅ once its arguments stop changing (Plan.stationary)") {
+    val (g, m, x) = (RoutinePtr("g"), SpaceMention("m"), SpaceMention("x"))
+    // `g(m) = g(TailsUnion(m))`, which `simplify` makes of `TailsUnion({ε}) ∪ g(TailsUnion(m))`: its least
+    // value is ∅, and unmarked the call recursed without end once `m` was ∅ (as `WEval`, which has no
+    // stationary rule, does: the value is given)
+    val body = Call[Bits](g, Vector.empty, Vector(TailsUnion(Mention[Bits](m))))
+    val p = WProgram(Union(Literal(Set(Bits.parse("1"))), Call[Bits](g, Vector.empty, Vector(Mention[Bits](x)))),
+                     Map(g -> WRoutine(g, Vector.empty, Vector(m), body)))
+    val jobs = Seq(Set("011", "1"), Set.empty[String]).zipWithIndex.map { (xs, i) =>
+      val e = WEnv[Bits](Map.empty, Map(x -> xs.map(Bits.parse)))
+      (Job(i, transpile(p, e, Labels.bits), e, Labels.bits), Set(Bits.parse("1")))
+    }
+    check("a bare self-call", jobs)
   }
 
   test("FstBackend.evaluate: one program, any dialect") {
@@ -99,10 +154,12 @@ class FstBackendCheck extends FunSuite:
     intercept[Unsupported](transpile(p, e, Labels.symbolsFor(p, e)))
   }
 
-  test("programs that differ only in their constants share one compiled function") {
+  test("constants and literals are in the code: the only run-time inputs are main's free names") {
     val a = WProgram(Union(Literal(Set(Bits.parse("01"))), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("1")))))
     val b = WProgram(Union(Literal(Set(Bits.parse("1110"), Bits.empty)), Wrap(Mention[Bits](SpaceMention("x")), WPath.Constant(Bits.parse("00")))))
     val e = WEnv[Bits](Map.empty, Map(SpaceMention("x") -> Set(Bits.parse("0"))))
-    assertEquals(transpile(a, e, Labels.bits).code, transpile(b, e, Labels.bits).code)
-    assertNotEquals(transpile(a, e, Labels.bits).consts, transpile(b, e, Labels.bits).consts)
+    val (ta, tb) = (transpile(a, e, Labels.bits), transpile(b, e, Labels.bits))
+    assertNotEquals(ta.code, tb.code)
+    assertEquals((ta.refs, ta.mentions), (Vector.empty, Vector(SpaceMention("x"))))
+    assertEquals((tb.refs, tb.mentions), (ta.refs, ta.mentions))
   }

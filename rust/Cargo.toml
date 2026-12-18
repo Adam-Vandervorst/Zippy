@@ -21,10 +21,10 @@ path = "src/lib.rs"
 # its root, which makes `join_into`, `restrict`, `insert_prefix` and the k-path collapses Zippy's
 # Union, Restriction, Wrap, TailsUnion and TailsIntersection (PathMap#171,
 # lean/PrunedModel/Zippy.lean §10).  #171 adds only the Lean model and the differential fuzzer to it.
+# The timings in docs/PATHMAP.md add #172's `restrict` (only the overlap with a narrow right operand
+# is visited) through a cargo `[patch]` of this source, until one branch has both (PATHMAP.md §5).
 pathmap = { git = "https://github.com/Adam-Vandervorst/PathMap", rev = "864a2b8345cd1f5c6223362e3d15bd3b78857455", default-features = false, features = ["slim_ptrs", "jemalloc"] }
 smallvec = { version = "1.13", features = ["union", "const_generics"] }
-rustc-hash = "2"
-gxhash = "3.5"
 
 [profile.release]
 opt-level = 3

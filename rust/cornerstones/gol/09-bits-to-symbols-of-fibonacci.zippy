@@ -1,49 +1,45 @@
 # cornerstone gol, target bits->symbols(fibonacci) (symbols dialect)
 # one Game of Life step: `nextStep` over a live field, counting neighbours through `neigh` with Range
 
-neigh(P"x", P"y"; ) = ((((((((((Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"y")) \/ (Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"y"))) \/ (Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"x") x Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"y"))) \ (Singleton(P"x") x Singleton(P"y")))
+neigh(P"x", P"y"; ) = ((((Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"x") \/ Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"x")) \/ Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"x")) x ((Literal("0.0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.0.0.1.1", "0.1.0.1.1.0.0.1.1", "0.1.1.0.1.0.1.1", "1.0.0.1.1.0.1.1", "1.0.1.1.1.0.0.1.1")(P"y") \/ Literal("0.0.0.0.1.1.0.0.0.0.1.1", "0.0.0.1.1.0.0.0.1.1", "0.0.1.1.0.0.1.1", "0.1.0.1.1.0.1.0.1.1", "0.1.1.0.1.1", "1.0.0.1.1.1.0.0.1.1", "1.0.1.1.1.0.1.1")(P"y")) \/ Literal("0.0.0.0.1.1.0.0.1.1", "0.0.0.1.1.0.0.0.0.1.1", "0.0.1.1.0.1.0.1.1", "0.1.0.1.1.0.1.1", "0.1.1.1.0.0.1.1", "1.0.0.1.1.1.0.1.1")(P"y"))) \ (P"x" x Singleton(P"y")))
 
-nextStep(; S"field") = ("1.1" x (§iter2.q0(""; S"field"("1.1"), S"field") \/ §iter4.q0(""; §iter6.q0(""; S"field"("1.1")), S"field")))
+nextStep(; S"field") = ("1.1" x (§iter1.q0(""; S"field"("1.1"), S"field") \/ §iter3.q0(""; §iter5.q0(""; S"field"("1.1")), S"field")))
 
-§iter0.q0(P"x", P"y"; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r0", §iter0.q0(P"x", P"y"; S"§r0")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r1", §iter0.q1(P"x", P"y"; S"§r1")))
+§iter0.body(P"y", P"x"; S"§r0", S"field") = ((Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 2, 3).iter(P"_", S"_", Literal("")) x Singleton(P"x" x P"y")) \ (Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 3, 4).iter(P"_", S"_", Literal("")) x Singleton(P"x" x P"y")))
 
-§iter0.q1(P"x", P"y"; S"§s0") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r2", §iter0.q0(P"x", P"y"; S"§r2")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"_", Singleton(P"x" x P"y")))
+§iter0.q0(P"§acc0", P"x"; S"§s0", S"field") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r1", §iter0.q0(P"§acc0" x "0", P"x"; S"§r1", S"field")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r2", §iter0.q1(P"§acc0" x "1", P"x"; S"§r2", S"field")))
 
-§iter1.body(P"y", P"x"; S"§r4", S"field") = (§iter0.q0(P"x", P"y"; Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 2, 3)) \ §iter0.q0(P"x", P"y"; Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 3, 4)))
+§iter0.q1(P"§acc0", P"x"; S"§s0", S"field") = ((S"§s0" <| Singleton("0")).iter(P"_", S"§r3", §iter0.q0(P"§acc0" x "0", P"x"; S"§r3", S"field")) \/ (S"§s0" <| Singleton("1")).iter(P"_", S"§r4", §iter0.body(P"§acc0" x "1", P"x"; S"§r4", S"field")))
 
-§iter1.q0(P"§acc1", P"x"; S"§s1", S"field") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r5", §iter1.q0(P"§acc1" x "0", P"x"; S"§r5", S"field")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r6", §iter1.q1(P"§acc1" x "1", P"x"; S"§r6", S"field")))
+§iter1.body(P"x"; S"ys", S"field") = §iter0.q0("", P"x"; S"ys", S"field")
 
-§iter1.q1(P"§acc1", P"x"; S"§s1", S"field") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r7", §iter1.q0(P"§acc1" x "0", P"x"; S"§r7", S"field")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r8", §iter1.body(P"§acc1" x "1", P"x"; S"§r8", S"field")))
+§iter1.q0(P"§acc1"; S"§s1", S"field") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r5", §iter1.q0(P"§acc1" x "0"; S"§r5", S"field")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r6", §iter1.q1(P"§acc1" x "1"; S"§r6", S"field")))
 
-§iter2.body(P"x"; S"ys", S"field") = §iter1.q0("", P"x"; S"ys", S"field")
+§iter1.q1(P"§acc1"; S"§s1", S"field") = ((S"§s1" <| Singleton("0")).iter(P"_", S"§r7", §iter1.q0(P"§acc1" x "0"; S"§r7", S"field")) \/ (S"§s1" <| Singleton("1")).iter(P"_", S"§r8", §iter1.body(P"§acc1" x "1"; S"§r8", S"field")))
 
-§iter2.q0(P"§acc2"; S"§s2", S"field") = ((S"§s2" <| Singleton("0")).iter(P"_", S"§r9", §iter2.q0(P"§acc2" x "0"; S"§r9", S"field")) \/ (S"§s2" <| Singleton("1")).iter(P"_", S"§r10", §iter2.q1(P"§acc2" x "1"; S"§r10", S"field")))
+§iter2.body(P"y", P"x"; S"§r9", S"field") = ((Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 3, 4).iter(P"_", S"_", Literal("")) x Singleton(P"x" x P"y")) \ (Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 4, 5).iter(P"_", S"_", Literal("")) x Singleton(P"x" x P"y")))
 
-§iter2.q1(P"§acc2"; S"§s2", S"field") = ((S"§s2" <| Singleton("0")).iter(P"_", S"§r11", §iter2.q0(P"§acc2" x "0"; S"§r11", S"field")) \/ (S"§s2" <| Singleton("1")).iter(P"_", S"§r12", §iter2.body(P"§acc2" x "1"; S"§r12", S"field")))
+§iter2.q0(P"§acc2", P"x"; S"§s2", S"field") = ((S"§s2" <| Singleton("0")).iter(P"_", S"§r10", §iter2.q0(P"§acc2" x "0", P"x"; S"§r10", S"field")) \/ (S"§s2" <| Singleton("1")).iter(P"_", S"§r11", §iter2.q1(P"§acc2" x "1", P"x"; S"§r11", S"field")))
 
-§iter3.body(P"y", P"x"; S"§r13", S"field") = (§iter0.q0(P"x", P"y"; Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 3, 4)) \ §iter0.q0(P"x", P"y"; Range((neigh(P"x", P"y"; ) /\ S"field"("1.1")), 4, 5)))
+§iter2.q1(P"§acc2", P"x"; S"§s2", S"field") = ((S"§s2" <| Singleton("0")).iter(P"_", S"§r12", §iter2.q0(P"§acc2" x "0", P"x"; S"§r12", S"field")) \/ (S"§s2" <| Singleton("1")).iter(P"_", S"§r13", §iter2.body(P"§acc2" x "1", P"x"; S"§r13", S"field")))
 
-§iter3.q0(P"§acc3", P"x"; S"§s3", S"field") = ((S"§s3" <| Singleton("0")).iter(P"_", S"§r14", §iter3.q0(P"§acc3" x "0", P"x"; S"§r14", S"field")) \/ (S"§s3" <| Singleton("1")).iter(P"_", S"§r15", §iter3.q1(P"§acc3" x "1", P"x"; S"§r15", S"field")))
+§iter3.body(P"x"; S"ys", S"field") = §iter2.q0("", P"x"; S"ys", S"field")
 
-§iter3.q1(P"§acc3", P"x"; S"§s3", S"field") = ((S"§s3" <| Singleton("0")).iter(P"_", S"§r16", §iter3.q0(P"§acc3" x "0", P"x"; S"§r16", S"field")) \/ (S"§s3" <| Singleton("1")).iter(P"_", S"§r17", §iter3.body(P"§acc3" x "1", P"x"; S"§r17", S"field")))
+§iter3.q0(P"§acc3"; S"§s3", S"field") = ((S"§s3" <| Singleton("0")).iter(P"_", S"§r14", §iter3.q0(P"§acc3" x "0"; S"§r14", S"field")) \/ (S"§s3" <| Singleton("1")).iter(P"_", S"§r15", §iter3.q1(P"§acc3" x "1"; S"§r15", S"field")))
 
-§iter4.body(P"x"; S"ys", S"field") = §iter3.q0("", P"x"; S"ys", S"field")
+§iter3.q1(P"§acc3"; S"§s3", S"field") = ((S"§s3" <| Singleton("0")).iter(P"_", S"§r16", §iter3.q0(P"§acc3" x "0"; S"§r16", S"field")) \/ (S"§s3" <| Singleton("1")).iter(P"_", S"§r17", §iter3.body(P"§acc3" x "1"; S"§r17", S"field")))
 
-§iter4.q0(P"§acc4"; S"§s4", S"field") = ((S"§s4" <| Singleton("0")).iter(P"_", S"§r18", §iter4.q0(P"§acc4" x "0"; S"§r18", S"field")) \/ (S"§s4" <| Singleton("1")).iter(P"_", S"§r19", §iter4.q1(P"§acc4" x "1"; S"§r19", S"field")))
+§iter4.body(P"y", P"x"; S"§r18") = neigh(P"x", P"y"; )
 
-§iter4.q1(P"§acc4"; S"§s4", S"field") = ((S"§s4" <| Singleton("0")).iter(P"_", S"§r20", §iter4.q0(P"§acc4" x "0"; S"§r20", S"field")) \/ (S"§s4" <| Singleton("1")).iter(P"_", S"§r21", §iter4.body(P"§acc4" x "1"; S"§r21", S"field")))
+§iter4.q0(P"§acc4", P"x"; S"§s4") = ((S"§s4" <| Singleton("0")).iter(P"_", S"§r19", §iter4.q0(P"§acc4" x "0", P"x"; S"§r19")) \/ (S"§s4" <| Singleton("1")).iter(P"_", S"§r20", §iter4.q1(P"§acc4" x "1", P"x"; S"§r20")))
 
-§iter5.body(P"y", P"x"; S"§r22") = neigh(P"x", P"y"; )
+§iter4.q1(P"§acc4", P"x"; S"§s4") = ((S"§s4" <| Singleton("0")).iter(P"_", S"§r21", §iter4.q0(P"§acc4" x "0", P"x"; S"§r21")) \/ (S"§s4" <| Singleton("1")).iter(P"_", S"§r22", §iter4.body(P"§acc4" x "1", P"x"; S"§r22")))
 
-§iter5.q0(P"§acc5", P"x"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r23", §iter5.q0(P"§acc5" x "0", P"x"; S"§r23")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r24", §iter5.q1(P"§acc5" x "1", P"x"; S"§r24")))
+§iter5.body(P"x"; S"ys") = §iter4.q0("", P"x"; S"ys")
 
-§iter5.q1(P"§acc5", P"x"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r25", §iter5.q0(P"§acc5" x "0", P"x"; S"§r25")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r26", §iter5.body(P"§acc5" x "1", P"x"; S"§r26")))
+§iter5.q0(P"§acc5"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r23", §iter5.q0(P"§acc5" x "0"; S"§r23")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r24", §iter5.q1(P"§acc5" x "1"; S"§r24")))
 
-§iter6.body(P"x"; S"ys") = §iter5.q0("", P"x"; S"ys")
-
-§iter6.q0(P"§acc6"; S"§s6") = ((S"§s6" <| Singleton("0")).iter(P"_", S"§r27", §iter6.q0(P"§acc6" x "0"; S"§r27")) \/ (S"§s6" <| Singleton("1")).iter(P"_", S"§r28", §iter6.q1(P"§acc6" x "1"; S"§r28")))
-
-§iter6.q1(P"§acc6"; S"§s6") = ((S"§s6" <| Singleton("0")).iter(P"_", S"§r29", §iter6.q0(P"§acc6" x "0"; S"§r29")) \/ (S"§s6" <| Singleton("1")).iter(P"_", S"§r30", §iter6.body(P"§acc6" x "1"; S"§r30")))
+§iter5.q1(P"§acc5"; S"§s5") = ((S"§s5" <| Singleton("0")).iter(P"_", S"§r25", §iter5.q0(P"§acc5" x "0"; S"§r25")) \/ (S"§s5" <| Singleton("1")).iter(P"_", S"§r26", §iter5.body(P"§acc5" x "1"; S"§r26")))
 
 main = nextStep(; S"field")
 

@@ -1,9 +1,0 @@
-# cornerstone datalog-sn, target interned1 (bytes dialect)
-# semi-naive transitive closure: a self-recursive routine whose delta argument shrinks to empty
-
-sn_tc(; S"e", S"all", S"delta") = (S"all" \/ sn_tc(; S"e", (S"all" \/ (S"delta".iter(P"n", S"nbs", (P"n" x TailsUnion((S"e" <| S"nbs")))) \ S"all")), (S"delta".iter(P"n", S"nbs", (P"n" x TailsUnion((S"e" <| S"nbs")))) \ S"all")))
-
-main = sn_tc(; S"edges", S"edges", S"edges")
-
-# S"edges": 3 paths
-# value: 6 paths

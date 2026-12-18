@@ -1,15 +1,14 @@
 # cornerstone nqueens, target interned4: the optimized operation graph of each compiled routine
-== #main()
+== #main
 Routine[#main](): space
-0 Literal[lit#251](): space
-1 Constant[00.00.00.04](): path
-2 Unwrap[]((0,0), (0,1)): space
-3 Empty[](): space
-4 Constant[00.00.00.01](): path
-5 Unwrap[]((0,3), (0,4)): space
-6 Subtraction[]((0,2), (0,5)): space
-7 Constant[lit64:](): path
-8 Iteration[§b4]((0,6)): space
+0 Literal[lit#371](): space
+1 Constant[00.00.00.01](): path
+2 Literal[lit#372](): space
+3 Literal[lit#373](): space
+4 Literal[lit#374](): space
+5 Literal[lit#375](): space
+6 Literal[lit#376](): space
+7 Iteration[§b4]((0,0)): space
   0 ExtractPathRef[§b4](): path
   1 ExtractSpaceMention[§r3](): space
   2 Iteration[§b5]((1,1)): space
@@ -24,12 +23,89 @@ Routine[#main](): space
         0 ExtractPathRef[§b7](): path
         1 ExtractSpaceMention[_](): space
         2 Concat[]((3,2), (4,0)): path
-        3 Call[aoe]((4,2), (0,4), (0,1)): space
-        4 Union[]((4,3), (0,3)): space
-        5 Wrap[]((4,4), (0,7)): space
-        6 Wrap[]((4,5), (4,2)): space
-9 Constant[00.00.00.02](): path
-10 Iteration[§b12]((0,8)): space
+        3 Iteration[§b0]((0,0)): space
+          0 ExtractPathRef[§b0](): path
+          1 ExtractSpaceMention[§r0](): space
+          2 Singleton[]((4,2)): space
+          3 Unwrap[]((0,4), (4,2)): space
+          4 Unwrap[]((0,5), (4,2)): space
+          5 Iteration[§b1]((5,1)): space
+            0 ExtractPathRef[§b1](): path
+            1 ExtractSpaceMention[§r1](): space
+            2 Concat[]((5,0), (6,0)): path
+            3 Iteration[§b2]((6,1)): space
+              0 ExtractPathRef[§b2](): path
+              1 ExtractSpaceMention[§r2](): space
+              2 Concat[]((6,2), (7,0)): path
+              3 Iteration[§b3]((7,1)): space
+                0 ExtractPathRef[§b3](): path
+                1 ExtractSpaceMention[_](): space
+                2 Concat[]((7,2), (8,0)): path
+                3 Concat[]((0,1), (8,2)): path
+                4 Singleton[]((8,3)): space
+                5 Wrap[]((5,2), (8,2)): space
+                6 Union[]((8,4), (8,5)): space
+                7 Unwrap[]((0,2), (8,2)): space
+                8 Unwrap[]((0,3), (8,2)): space
+                9 Union[]((8,7), (8,8)): space
+                10 Unwrap[]((5,3), (8,2)): space
+                11 Unwrap[]((5,4), (8,2)): space
+                12 Union[]((8,10), (8,11)): space
+                13 Composition[]((8,9), (8,12)): space
+                14 Union[]((8,6), (8,13)): space
+        4 Intersection[]((4,3), (0,6)): space
+        5 Wrap[]((4,4), (4,2)): space
+8 Constant[00.00.00.02](): path
+9 Literal[lit#377](): space
+10 Literal[lit#378](): space
+11 Iteration[#tab31#h]((0,0)): space
+  0 ExtractPathRef[#tab31#h](): path
+  1 ExtractSpaceMention[#tab35#t](): space
+  2 Iteration[#tab32#h]((1,1)): space
+    0 ExtractPathRef[#tab32#h](): path
+    1 ExtractSpaceMention[#tab36#t](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[#tab33#h]((2,1)): space
+      0 ExtractPathRef[#tab33#h](): path
+      1 ExtractSpaceMention[#tab37#t](): space
+      2 Concat[]((2,2), (3,0)): path
+      3 Iteration[#tab34#h]((3,1)): space
+        0 ExtractPathRef[#tab34#h](): path
+        1 ExtractSpaceMention[#tab38#t](): space
+        2 Concat[]((3,2), (4,0)): path
+        3 Iteration[§b0]((0,0)): space
+          0 ExtractPathRef[§b0](): path
+          1 ExtractSpaceMention[§r0](): space
+          2 Singleton[]((4,2)): space
+          3 Unwrap[]((0,4), (4,2)): space
+          4 Unwrap[]((0,5), (4,2)): space
+          5 Iteration[§b1]((5,1)): space
+            0 ExtractPathRef[§b1](): path
+            1 ExtractSpaceMention[§r1](): space
+            2 Concat[]((5,0), (6,0)): path
+            3 Iteration[§b2]((6,1)): space
+              0 ExtractPathRef[§b2](): path
+              1 ExtractSpaceMention[§r2](): space
+              2 Concat[]((6,2), (7,0)): path
+              3 Iteration[§b3]((7,1)): space
+                0 ExtractPathRef[§b3](): path
+                1 ExtractSpaceMention[_](): space
+                2 Concat[]((7,2), (8,0)): path
+                3 Concat[]((0,8), (8,2)): path
+                4 Singleton[]((8,3)): space
+                5 Wrap[]((5,2), (8,2)): space
+                6 Union[]((8,4), (8,5)): space
+                7 Unwrap[]((0,9), (8,2)): space
+                8 Unwrap[]((0,10), (8,2)): space
+                9 Union[]((8,7), (8,8)): space
+                10 Unwrap[]((5,3), (8,2)): space
+                11 Unwrap[]((5,4), (8,2)): space
+                12 Union[]((8,10), (8,11)): space
+                13 Composition[]((8,9), (8,12)): space
+                14 Union[]((8,6), (8,13)): space
+        4 Intersection[]((4,3), (0,6)): space
+        5 Wrap[]((4,4), (4,2)): space
+12 Iteration[§b12]((0,7)): space
   0 ExtractPathRef[§b12](): path
   1 ExtractSpaceMention[§r9](): space
   2 Iteration[§b13]((1,1)): space
@@ -43,8 +119,8 @@ Routine[#main](): space
       3 Iteration[§b15]((3,1)): space
         0 ExtractPathRef[§b15](): path
         1 ExtractSpaceMention[taken](): space
-        2 Unwrap[]((4,1), (0,9)): space
-        3 Subtraction[]((0,2), (4,2)): space
+        2 Unwrap[]((4,1), (0,8)): space
+        3 Subtraction[]((0,0), (4,2)): space
         4 Concat[]((3,2), (4,0)): path
         5 Iteration[§b8]((4,3)): space
           0 ExtractPathRef[§b8](): path
@@ -61,12 +137,61 @@ Routine[#main](): space
                 0 ExtractPathRef[§b11](): path
                 1 ExtractSpaceMention[_](): space
                 2 Concat[]((7,2), (8,0)): path
-                3 Call[aoe]((8,2), (0,9), (0,1)): space
+                3 Unwrap[]((0,11), (8,2)): space
                 4 Union[]((8,3), (4,1)): space
-                5 Wrap[]((8,4), (4,4)): space
-                6 Wrap[]((8,5), (8,2)): space
-11 Constant[00.00.00.03](): path
-12 Iteration[§b24]((0,10)): space
+                5 Concat[]((8,2), (4,4)): path
+                6 Wrap[]((8,4), (8,5)): space
+13 Constant[00.00.00.03](): path
+14 Literal[lit#379](): space
+15 Literal[lit#380](): space
+16 Iteration[#tab39#h]((0,0)): space
+  0 ExtractPathRef[#tab39#h](): path
+  1 ExtractSpaceMention[#tab43#t](): space
+  2 Iteration[#tab40#h]((1,1)): space
+    0 ExtractPathRef[#tab40#h](): path
+    1 ExtractSpaceMention[#tab44#t](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[#tab41#h]((2,1)): space
+      0 ExtractPathRef[#tab41#h](): path
+      1 ExtractSpaceMention[#tab45#t](): space
+      2 Concat[]((2,2), (3,0)): path
+      3 Iteration[#tab42#h]((3,1)): space
+        0 ExtractPathRef[#tab42#h](): path
+        1 ExtractSpaceMention[#tab46#t](): space
+        2 Concat[]((3,2), (4,0)): path
+        3 Iteration[§b0]((0,0)): space
+          0 ExtractPathRef[§b0](): path
+          1 ExtractSpaceMention[§r0](): space
+          2 Singleton[]((4,2)): space
+          3 Unwrap[]((0,4), (4,2)): space
+          4 Unwrap[]((0,5), (4,2)): space
+          5 Iteration[§b1]((5,1)): space
+            0 ExtractPathRef[§b1](): path
+            1 ExtractSpaceMention[§r1](): space
+            2 Concat[]((5,0), (6,0)): path
+            3 Iteration[§b2]((6,1)): space
+              0 ExtractPathRef[§b2](): path
+              1 ExtractSpaceMention[§r2](): space
+              2 Concat[]((6,2), (7,0)): path
+              3 Iteration[§b3]((7,1)): space
+                0 ExtractPathRef[§b3](): path
+                1 ExtractSpaceMention[_](): space
+                2 Concat[]((7,2), (8,0)): path
+                3 Concat[]((0,13), (8,2)): path
+                4 Singleton[]((8,3)): space
+                5 Wrap[]((5,2), (8,2)): space
+                6 Union[]((8,4), (8,5)): space
+                7 Unwrap[]((0,14), (8,2)): space
+                8 Unwrap[]((0,15), (8,2)): space
+                9 Union[]((8,7), (8,8)): space
+                10 Unwrap[]((5,3), (8,2)): space
+                11 Unwrap[]((5,4), (8,2)): space
+                12 Union[]((8,10), (8,11)): space
+                13 Composition[]((8,9), (8,12)): space
+                14 Union[]((8,6), (8,13)): space
+        4 Intersection[]((4,3), (0,6)): space
+        5 Wrap[]((4,4), (4,2)): space
+17 Iteration[§b24]((0,12)): space
   0 ExtractPathRef[§b24](): path
   1 ExtractSpaceMention[§r18](): space
   2 Iteration[§b25]((1,1)): space
@@ -95,8 +220,8 @@ Routine[#main](): space
               3 Iteration[§b23]((7,1)): space
                 0 ExtractPathRef[§b23](): path
                 1 ExtractSpaceMention[taken](): space
-                2 Unwrap[]((8,1), (0,11)): space
-                3 Subtraction[]((0,2), (8,2)): space
+                2 Unwrap[]((8,1), (0,13)): space
+                3 Subtraction[]((0,0), (8,2)): space
                 4 Concat[]((7,2), (8,0)): path
                 5 Concat[]((4,2), (8,4)): path
                 6 Iteration[§b16]((8,3)): space
@@ -114,11 +239,61 @@ Routine[#main](): space
                         0 ExtractPathRef[§b19](): path
                         1 ExtractSpaceMention[_](): space
                         2 Concat[]((11,2), (12,0)): path
-                        3 Call[aoe]((12,2), (0,11), (0,1)): space
+                        3 Unwrap[]((0,16), (12,2)): space
                         4 Union[]((12,3), (8,1)): space
-                        5 Wrap[]((12,4), (8,5)): space
-                        6 Wrap[]((12,5), (12,2)): space
-13 Iteration[§b40]((0,12)): space
+                        5 Concat[]((12,2), (8,5)): path
+                        6 Wrap[]((12,4), (12,5)): space
+18 Constant[00.00.00.04](): path
+19 Literal[lit#381](): space
+20 Literal[lit#382](): space
+21 Iteration[#tab47#h]((0,0)): space
+  0 ExtractPathRef[#tab47#h](): path
+  1 ExtractSpaceMention[#tab51#t](): space
+  2 Iteration[#tab48#h]((1,1)): space
+    0 ExtractPathRef[#tab48#h](): path
+    1 ExtractSpaceMention[#tab52#t](): space
+    2 Concat[]((1,0), (2,0)): path
+    3 Iteration[#tab49#h]((2,1)): space
+      0 ExtractPathRef[#tab49#h](): path
+      1 ExtractSpaceMention[#tab53#t](): space
+      2 Concat[]((2,2), (3,0)): path
+      3 Iteration[#tab50#h]((3,1)): space
+        0 ExtractPathRef[#tab50#h](): path
+        1 ExtractSpaceMention[#tab54#t](): space
+        2 Concat[]((3,2), (4,0)): path
+        3 Iteration[§b0]((0,0)): space
+          0 ExtractPathRef[§b0](): path
+          1 ExtractSpaceMention[§r0](): space
+          2 Singleton[]((4,2)): space
+          3 Unwrap[]((0,4), (4,2)): space
+          4 Unwrap[]((0,5), (4,2)): space
+          5 Iteration[§b1]((5,1)): space
+            0 ExtractPathRef[§b1](): path
+            1 ExtractSpaceMention[§r1](): space
+            2 Concat[]((5,0), (6,0)): path
+            3 Iteration[§b2]((6,1)): space
+              0 ExtractPathRef[§b2](): path
+              1 ExtractSpaceMention[§r2](): space
+              2 Concat[]((6,2), (7,0)): path
+              3 Iteration[§b3]((7,1)): space
+                0 ExtractPathRef[§b3](): path
+                1 ExtractSpaceMention[_](): space
+                2 Concat[]((7,2), (8,0)): path
+                3 Concat[]((0,18), (8,2)): path
+                4 Singleton[]((8,3)): space
+                5 Wrap[]((5,2), (8,2)): space
+                6 Union[]((8,4), (8,5)): space
+                7 Unwrap[]((0,19), (8,2)): space
+                8 Unwrap[]((0,20), (8,2)): space
+                9 Union[]((8,7), (8,8)): space
+                10 Unwrap[]((5,3), (8,2)): space
+                11 Unwrap[]((5,4), (8,2)): space
+                12 Union[]((8,10), (8,11)): space
+                13 Composition[]((8,9), (8,12)): space
+                14 Union[]((8,6), (8,13)): space
+        4 Intersection[]((4,3), (0,6)): space
+        5 Wrap[]((4,4), (4,2)): space
+22 Iteration[§b40]((0,17)): space
   0 ExtractPathRef[§b40](): path
   1 ExtractSpaceMention[§r30](): space
   2 Iteration[§b41]((1,1)): space
@@ -163,8 +338,8 @@ Routine[#main](): space
                       3 Iteration[§b35]((11,1)): space
                         0 ExtractPathRef[§b35](): path
                         1 ExtractSpaceMention[taken](): space
-                        2 Unwrap[]((12,1), (0,1)): space
-                        3 Subtraction[]((0,2), (12,2)): space
+                        2 Unwrap[]((12,1), (0,18)): space
+                        3 Subtraction[]((0,0), (12,2)): space
                         4 Concat[]((11,2), (12,0)): path
                         5 Concat[]((8,3), (12,4)): path
                         6 Iteration[§b28]((12,3)): space
@@ -182,54 +357,7 @@ Routine[#main](): space
                                 0 ExtractPathRef[§b31](): path
                                 1 ExtractSpaceMention[_](): space
                                 2 Concat[]((15,2), (16,0)): path
-                                3 Call[aoe]((16,2), (0,1), (0,1)): space
+                                3 Unwrap[]((0,21), (16,2)): space
                                 4 Union[]((16,3), (12,1)): space
-                                5 Wrap[]((16,4), (12,5)): space
-                                6 Wrap[]((16,5), (16,2)): space
-== aoe(r, c, n)
-Routine[aoe](): space
-0 ExtractPathRef[r](): path
-1 ExtractPathRef[c](): path
-2 ExtractPathRef[n](): path
-3 Literal[lit#251](): space
-4 Unwrap[]((0,3), (0,2)): space
-5 Singleton[]((0,0)): space
-6 Literal[lit#252](): space
-7 Unwrap[]((0,6), (0,1)): space
-8 Unwrap[]((0,6), (0,0)): space
-9 Literal[lit#253](): space
-10 Unwrap[]((0,9), (0,0)): space
-11 Unwrap[]((0,9), (0,1)): space
-12 Iteration[§b0]((0,4)): space
-  0 ExtractPathRef[§b0](): path
-  1 ExtractSpaceMention[§r0](): space
-  2 Iteration[§b1]((1,1)): space
-    0 ExtractPathRef[§b1](): path
-    1 ExtractSpaceMention[§r1](): space
-    2 Concat[]((1,0), (2,0)): path
-    3 Iteration[§b2]((2,1)): space
-      0 ExtractPathRef[§b2](): path
-      1 ExtractSpaceMention[§r2](): space
-      2 Concat[]((2,2), (3,0)): path
-      3 Iteration[§b3]((3,1)): space
-        0 ExtractPathRef[§b3](): path
-        1 ExtractSpaceMention[_](): space
-        2 Concat[]((3,2), (4,0)): path
-        3 Singleton[]((4,2)): space
-        4 Wrap[]((4,3), (0,1)): space
-        5 Wrap[]((0,5), (4,2)): space
-        6 Union[]((4,4), (4,5)): space
-        7 Unwrap[]((0,7), (4,2)): space
-        8 Unwrap[]((0,8), (4,2)): space
-        9 Composition[]((4,7), (4,8)): space
-        10 Union[]((4,6), (4,9)): space
-        11 Unwrap[]((0,10), (4,2)): space
-        12 Composition[]((4,7), (4,11)): space
-        13 Union[]((4,10), (4,12)): space
-        14 Unwrap[]((0,11), (4,2)): space
-        15 Composition[]((4,14), (4,8)): space
-        16 Union[]((4,13), (4,15)): space
-        17 Composition[]((4,14), (4,11)): space
-        18 Union[]((4,16), (4,17)): space
-13 Composition[]((0,4), (0,4)): space
-14 Intersection[]((0,12), (0,13)): space
+                                5 Concat[]((16,2), (12,5)): path
+                                6 Wrap[]((16,4), (16,5)): space

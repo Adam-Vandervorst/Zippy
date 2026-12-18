@@ -278,6 +278,7 @@ temperature	resource	A6-PATRICIA	proofs/spatial/REGISTRY.tsv	RULE:A6-PATRICIA	pr
 *	law	sub-empty	census	census	census	census	census	proved-unexercised
 *	law	sub-self	census	census	census	census	census	proved-unexercised
 *	law	tailsi-set	census	census	census	census	census	proved-unexercised
+*	law	tailsu-consume	census	census	census	census	census	proved-unexercised
 *	law	tailsu-push	census	census	census	census	census	proved-unexercised
 *	law	tailsu-set	census	census	census	census	census	proved-unexercised
 *	law	tailsunion-singleton	census	census	census	census	census	proved-unexercised
@@ -287,6 +288,7 @@ temperature	resource	A6-PATRICIA	proofs/spatial/REGISTRY.tsv	RULE:A6-PATRICIA	pr
 *	law	union-comm	census	census	census	census	census	proved-unexercised
 *	law	union-idem	census	census	census	census	census	proved-unexercised
 *	law	union-unit	census	census	census	census	census	proved-unexercised
+*	law	unwrap-consume	census	census	census	census	census	proved-unexercised
 *	law	unwrap-fuse-const	census	census	census	census	census	proved-unexercised
 *	law	unwrap-merge	census	census	census	census	census	proved-unexercised
 *	law	unwrap-merge-set	census	census	census	census	census	proved-unexercised

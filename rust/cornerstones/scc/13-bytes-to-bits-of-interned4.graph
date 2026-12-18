@@ -1,5 +1,5 @@
 # cornerstone scc, target bytes->bits(interned4): the optimized operation graph of each compiled routine
-== #main(g)
+== #main
 Routine[#main](): space
 0 ExtractSpaceMention[g](): space
 1 Constant[0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1.0.0](): path
@@ -518,7 +518,7 @@ Routine[#main](): space
                                                 4 Singleton[]((32,3)): space
 6 Union[]((0,4), (0,5)): space
 7 Call[scc]((0,2), (0,3), (0,6)): space
-== scc(fwd, bwd, nodes)
+== scc
 Routine[scc](): space
 0 ExtractSpaceMention[fwd](): space
 1 ExtractSpaceMention[bwd](): space
@@ -652,8 +652,82 @@ Routine[scc](): space
                                                 2 Concat[]((31,2), (32,0)): path
                                                 3 Concat[]((24,3), (32,2)): path
                                                 4 Singleton[]((32,3)): space
-                                                5 Call[reachable]((0,0), (0,2), (32,4)): space
-                                                6 Call[reachable]((0,1), (0,2), (32,4)): space
+                                                5 DeltaFixpoint[reach]((32,4)): space
+                                                0 ExtractSpaceMention[reach](): space
+                                                1 Intersection[]((33,0), (0,2)): space
+                                                2 Restriction[]((0,0), (33,1)): space
+                                                3 TailsUnion[]((33,2)): space
+                                                4 TailsUnion[]((33,3)): space
+                                                5 TailsUnion[]((33,4)): space
+                                                6 TailsUnion[]((33,5)): space
+                                                7 TailsUnion[]((33,6)): space
+                                                8 TailsUnion[]((33,7)): space
+                                                9 TailsUnion[]((33,8)): space
+                                                10 TailsUnion[]((33,9)): space
+                                                11 TailsUnion[]((33,10)): space
+                                                12 TailsUnion[]((33,11)): space
+                                                13 TailsUnion[]((33,12)): space
+                                                14 TailsUnion[]((33,13)): space
+                                                15 TailsUnion[]((33,14)): space
+                                                16 TailsUnion[]((33,15)): space
+                                                17 TailsUnion[]((33,16)): space
+                                                18 TailsUnion[]((33,17)): space
+                                                19 TailsUnion[]((33,18)): space
+                                                20 TailsUnion[]((33,19)): space
+                                                21 TailsUnion[]((33,20)): space
+                                                22 TailsUnion[]((33,21)): space
+                                                23 TailsUnion[]((33,22)): space
+                                                24 TailsUnion[]((33,23)): space
+                                                25 TailsUnion[]((33,24)): space
+                                                26 TailsUnion[]((33,25)): space
+                                                27 TailsUnion[]((33,26)): space
+                                                28 TailsUnion[]((33,27)): space
+                                                29 TailsUnion[]((33,28)): space
+                                                30 TailsUnion[]((33,29)): space
+                                                31 TailsUnion[]((33,30)): space
+                                                32 TailsUnion[]((33,31)): space
+                                                33 TailsUnion[]((33,32)): space
+                                                34 TailsUnion[]((33,33)): space
+                                                35 Union[]((33,0), (33,34)): space
+                                                36 Intersection[]((33,35), (0,2)): space
+                                                6 DeltaFixpoint[reach]((32,4)): space
+                                                0 ExtractSpaceMention[reach](): space
+                                                1 Intersection[]((33,0), (0,2)): space
+                                                2 Restriction[]((0,1), (33,1)): space
+                                                3 TailsUnion[]((33,2)): space
+                                                4 TailsUnion[]((33,3)): space
+                                                5 TailsUnion[]((33,4)): space
+                                                6 TailsUnion[]((33,5)): space
+                                                7 TailsUnion[]((33,6)): space
+                                                8 TailsUnion[]((33,7)): space
+                                                9 TailsUnion[]((33,8)): space
+                                                10 TailsUnion[]((33,9)): space
+                                                11 TailsUnion[]((33,10)): space
+                                                12 TailsUnion[]((33,11)): space
+                                                13 TailsUnion[]((33,12)): space
+                                                14 TailsUnion[]((33,13)): space
+                                                15 TailsUnion[]((33,14)): space
+                                                16 TailsUnion[]((33,15)): space
+                                                17 TailsUnion[]((33,16)): space
+                                                18 TailsUnion[]((33,17)): space
+                                                19 TailsUnion[]((33,18)): space
+                                                20 TailsUnion[]((33,19)): space
+                                                21 TailsUnion[]((33,20)): space
+                                                22 TailsUnion[]((33,21)): space
+                                                23 TailsUnion[]((33,22)): space
+                                                24 TailsUnion[]((33,23)): space
+                                                25 TailsUnion[]((33,24)): space
+                                                26 TailsUnion[]((33,25)): space
+                                                27 TailsUnion[]((33,26)): space
+                                                28 TailsUnion[]((33,27)): space
+                                                29 TailsUnion[]((33,28)): space
+                                                30 TailsUnion[]((33,29)): space
+                                                31 TailsUnion[]((33,30)): space
+                                                32 TailsUnion[]((33,31)): space
+                                                33 TailsUnion[]((33,32)): space
+                                                34 TailsUnion[]((33,33)): space
+                                                35 Union[]((33,0), (33,34)): space
+                                                36 Intersection[]((33,35), (0,2)): space
                                                 7 Intersection[]((32,5), (32,6)): space
                                                 8 Subtraction[]((32,7), (32,4)): space
                                                 9 Wrap[]((32,8), (32,3)): space
@@ -667,46 +741,3 @@ Routine[scc](): space
                                                 17 Subtraction[]((32,16), (32,6)): space
                                                 18 Call[scc]((0,0), (0,1), (32,17)): space
                                                 19 Union[]((32,15), (32,18)): space
-== reachable(edges, nodemask, reach)
-Routine[reachable](): space
-0 ExtractSpaceMention[edges](): space
-1 ExtractSpaceMention[nodemask](): space
-2 ExtractSpaceMention[reach](): space
-3 Fixpoint[reach]((0,2)): space
-  0 ExtractSpaceMention[reach](): space
-  1 Intersection[]((1,0), (0,1)): space
-  2 Restriction[]((0,0), (1,1)): space
-  3 TailsUnion[]((1,2)): space
-  4 TailsUnion[]((1,3)): space
-  5 TailsUnion[]((1,4)): space
-  6 TailsUnion[]((1,5)): space
-  7 TailsUnion[]((1,6)): space
-  8 TailsUnion[]((1,7)): space
-  9 TailsUnion[]((1,8)): space
-  10 TailsUnion[]((1,9)): space
-  11 TailsUnion[]((1,10)): space
-  12 TailsUnion[]((1,11)): space
-  13 TailsUnion[]((1,12)): space
-  14 TailsUnion[]((1,13)): space
-  15 TailsUnion[]((1,14)): space
-  16 TailsUnion[]((1,15)): space
-  17 TailsUnion[]((1,16)): space
-  18 TailsUnion[]((1,17)): space
-  19 TailsUnion[]((1,18)): space
-  20 TailsUnion[]((1,19)): space
-  21 TailsUnion[]((1,20)): space
-  22 TailsUnion[]((1,21)): space
-  23 TailsUnion[]((1,22)): space
-  24 TailsUnion[]((1,23)): space
-  25 TailsUnion[]((1,24)): space
-  26 TailsUnion[]((1,25)): space
-  27 TailsUnion[]((1,26)): space
-  28 TailsUnion[]((1,27)): space
-  29 TailsUnion[]((1,28)): space
-  30 TailsUnion[]((1,29)): space
-  31 TailsUnion[]((1,30)): space
-  32 TailsUnion[]((1,31)): space
-  33 TailsUnion[]((1,32)): space
-  34 TailsUnion[]((1,33)): space
-  35 Union[]((1,0), (1,34)): space
-  36 Intersection[]((1,35), (0,1)): space

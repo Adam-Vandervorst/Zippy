@@ -519,6 +519,32 @@ law("law_raff_wrap_both", "raffination under a common wrap prefix descends",
 law("law_comp_lit_wraps", "a 2-path literal on the left of a composition is a union of wraps",
     eq(COMP(UNION(SING("w"), SING("u")), B), UNION(WRAP("w", B), WRAP("u", B))),
     decls=SETS + CONSTS)
+# ---- the consumer moved into its producer (Lower.consumeTails / consumeUnwrap) -----------------------
+# A loop is the union of its bodies over its source's heads, and TailsUnion and Unwrap preserve unions,
+# the empty one included, so both move into the body.  The body is a function of the head (`Bd`, as in
+# law_iter_set); the moved consumer acts on it pointwise.  `w` is a CONSTANT here, so the unwrapped
+# prefix is the same at every head — the rule's side condition that it reads neither binder.
+law("law_consume_iter", "TailsUnion and Unwrap(_, w) move into an iteration's body (w independent of the binders)",
+    conj(eq(TAILSU(ITER(A)),
+            lambda p: f"(exists ((gh Int)) (and (exists ((tt Path)) (A (cons gh tt))) (exists ((hh Int)) (Bd gh (cons hh {p})))))"),
+         eq(UNWRAP(ITER(A), "w"),
+            lambda p: f"(exists ((gh Int)) (and (exists ((tt Path)) (A (cons gh tt))) (Bd gh (append w {p}))))")),
+    decls=SETS + CONSTS + BODYK)
+# ... and cancel the prefix a producer put in front: an equal or longer unwrapped prefix, and one item
+# (any item `h`, the one-item head) of a wrap's prefix under TailsUnion.
+law("law_consume_wrap", "Unwrap cancels an equal-or-longer wrapped prefix; TailsUnion drops a one-item wrapped prefix",
+    conj(eq(UNWRAP(WRAP("(append w u)", A), "w"), WRAP("u", A)),
+         eq(UNWRAP(WRAP("w", A), "(append w u)"), UNWRAP(A, "u")),
+         "(forall ((h Int)) " + eq(TAILSU(WRAP("(cons h u)", A)), WRAP("u", A)) + ")"),
+    decls=SETS + CONSTS, assume=APPEND_ASSOC + APPEND_INJ)
+# THE IDENTITY ITERATION, with its body `w · h · t` spelled out: at head `gh` the group's tails are the
+# `t2` with `A (cons gh t2)`.  The union is every headed path of A — `A \ {ε}`, not `A`.
+law("law_iter_ident", "the identity iteration A.iter(h, t, w·h·t) is Wrap(A \\ {ε}, w)",
+    conj(eq(lambda p: f"(exists ((gh Int)) (and (exists ((tt Path)) (A (cons gh tt))) (exists ((t2 Path)) (and (= {p} (cons gh t2)) (A (cons gh t2))))))",
+            SUB(A, SING("nil"))),
+         eq(lambda p: f"(exists ((gh Int)) (and (exists ((tt Path)) (A (cons gh tt))) (exists ((t2 Path)) (and (= {p} (append w (cons gh t2))) (A (cons gh t2))))))",
+            WRAP("w", SUB(A, SING("nil"))))),
+    decls=SETS + CONSTS, assume=APPEND_ASSOC + APPEND_INJ)
 law("law_tailsu_push", "tails-union distributes over ∪ and cancels a single-item wrap",
     conj(eq(TAILSU(UNION(A, B)), UNION(TAILSU(A), TAILSU(B))),
          "(forall ((h Int)) " + eq(TAILSU(WRAP("(cons h nil)", A)), A) + ")"),
@@ -550,7 +576,7 @@ REG = [
     ("iter-union-indep", "FILE", "laws/law_guard_hoist.smt2", "gated hoist; the bare-hoist unsoundness is documented in formal.egg (fail-check)"),
     ("unwrap-merge", "FILE", "laws/law_unwrap_merge.smt2", "adjacent unwraps merge"),
     ("wrap-iter", "FILE", "laws/law_guard_hoist.smt2", "invariant wrap hoisted out of iteration"),
-    ("iter-ident", "SCHEMATIC", "keyfold_iter.smt2", "identity iteration"),
+    ("iter-ident", "FILE", "laws/law_iter_ident.smt2", "identity iteration: A \\ {ε}, under an invariant prefix (it returned A until 2026-11-16)"),
     ("concat-path", "DEFINITIONAL", "laws/law_append_assoc.smt2", "path constant folding (canonical right rotation)"),
     ("iterate-literal-union", "SCHEMATIC", "keyfold_iter.smt2", "iteration over exact ground keys = union of body instances"),
     ("unwrap-concat-unwraps", "FILE", "laws/law_unwrap_merge.smt2", "unwrap chains as one concat unwrap"),
@@ -625,6 +651,8 @@ REG = [
     ("raffination-push", "FILE", "laws/law_raff_push.smt2", "profile; raffination through subject ops + prefix unions (pointwise)"),
     ("raff-restrict-algebra", "FILE", "laws/law_raff_restrict_algebra.smt2", "profile; partition annihilation/idempotence/recovery/commute"),
     ("restrict-raff-wrap-both", "FILE", "laws/law_restrict_wrap_both.smt2,laws/law_raff_wrap_both.smt2", "profile; descend below a common wrap prefix"),
+    ("tailsu-consume", "FILE", "laws/law_tailsu_push.smt2,laws/law_consume_iter.smt2,laws/law_consume_wrap.smt2", "TailsUnion moved through ∪ and loop bodies to the one-item wraps it cancels (guided: only where it cancels one)"),
+    ("unwrap-consume", "FILE", "laws/law_unwrap_push.smt2,laws/law_consume_iter.smt2,laws/law_consume_wrap.smt2", "Unwrap moved through ∪ and loop bodies to the wraps whose prefix it cancels (guided: only where it cancels one)"),
     ("iter-setop-merge", "FILE", "laws/law_iter_merge.smt2", "triple census; GUARDED: keyed bodies make groups independent — ∩/\\ move through same-source iterations; ∪ free (gated off invariant bodies vs IterUnion_Indep)"),
     ("union-chain-tailsu", "FILE", "laws/law_union_chain_tailsu.smt2", "comm-assoc reordering natively: ≥4-ary ∪ chains as TailsUnion over synthetic tags; CERTIFIED but NOT DEFAULT (measured regression on small branches); ∩ analogue (sentinel) documented OPEN — no ≥3-ary ∩ occurs in the applications"),
     ("restrict-wrap-both", "FILE", "laws/law_restrict_wrap_both.smt2", "mined (certificate only; not in Lower)"),

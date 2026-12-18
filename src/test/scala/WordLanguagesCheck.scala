@@ -17,6 +17,11 @@ object WordGen:
   def bitWord(r: Random): Bits = Bits.fromSeq(Vector.fill(r.nextInt(7))(r.nextBoolean()))
   val bytePool = Vector(0, 1, 2, 127, 128, 255)
   def byteWord(r: Random): Bytes = Bytes.fromInts(Vector.fill(r.nextInt(5))(bytePool(r.nextInt(bytePool.length))))
+  /** integers whose two's-complement spellings are 1, 2 and 9 bytes, with both signs at the byte edges */
+  val intPool = Vector("0", "1", "-1", "127", "128", "-128", "-129", "255", "256", "65536", "-1000000000000000000000")
+  def intWord(r: Random): PathValue = PathValue(List.fill(r.nextInt(4))(intPool(r.nextInt(intPool.length))))
+  def intTerm(r: Random): PathValue =
+    if r.nextInt(10) == 0 then PathValue(Nil) else PathValue(List.fill(1 + r.nextInt(2))(intPool(Vector(1, 4, 10)(r.nextInt(3)))))
 
   // words for random PROGRAMS draw from smaller alphabets, so that the spaces a program meets overlap
   // and its ∩ \ <| Unwrap results are not almost always empty (see `nonVacuous`)
@@ -179,6 +184,24 @@ class WordLanguagesCheck extends FunSuite:
            s"  want: ${want.map(t.code.target.show).toVector.sorted}\n  got:  ${got.map(t.code.target.show).toVector.sorted}")
     (tp, te)
 
+  /** whether a program orders its paths: a `Range` or a `Fold`, which a code that is not order-preserving
+   *  cannot translate */
+  private def ordered[W](p: WProgram[W]): Boolean =
+    def go(s: WSpace[W]): Boolean = (s match
+      case Range(_, _, _) | Fold(_, _, _, _, _, _, _) => true
+      case _ => false) || WSpaces.children(s).exists(go)
+    go(p.main) || p.routines.valuesIterator.exists(r => go(r.body))
+
+  /** the square for a length-prefix code, or its refusal: exactly the programs that order their paths */
+  private def lengthPrefixed(code: LengthPrefixCode, p: WProgram[PathValue], e: WEnv[PathValue], what: => String): Int =
+    try
+      commutes(Translate(code), p, e, what)
+      assert(!ordered(p), s"${code.name} translated an ordered program: $what")
+      1
+    catch case _: Translate.Unordered =>
+      assert(ordered(p), s"${code.name} refused an unordered program: $what")
+      0
+
   /** every translation whose source is Zippy_symbols, then onwards through the bit and byte injections */
   private def allFromSymbols(p: WProgram[PathValue], e: WEnv[PathValue], what: => String): Int =
     val table = SymbolTable.collect(p, e)
@@ -188,7 +211,7 @@ class WordLanguagesCheck extends FunSuite:
     val (cp, ce) = commutes(Translate.symbolsToBytes(), p, e, what); n += 1
     commutes(Translate.symbolsToBytes(Some(table), unroll = true), p, e, what); n += 1
     val (ip, ie) = commutes(Translate.symbolsToInternedBytes(table), p, e, what); n += 1
-    if table.size <= 256 then { commutes(Translate.symbolsToInternedBytes(table, 1), p, e, what); n += 1 }
+    n += lengthPrefixed(LengthPrefixCode.bounded(table), p, e, what)
     // the injections and the one-to-eight expansion, applied to translated programs
     val (bbp, bbe) = commutes(Translate.bitsToBytes, bp, be, s"fibonacci($what)"); n += 1
     commutes(Translate.bitsToSymbols(), bp, be, s"fibonacci($what)"); n += 1
@@ -256,19 +279,26 @@ class WordLanguagesCheck extends FunSuite:
       val ea = c.encode(a); val eb = c.encode(b)
       assertEquals(c.decode(ea), a, s"${c.name}: decode . encode")
       assertEquals(c.encode(S.concat(a, b)), T.concat(ea, eb), s"${c.name}: homomorphism")
-      assertEquals(sign(T.compare(ea, eb)), sign(S.compare(a, b)), s"${c.name}: order on ${S.show(a)} vs ${S.show(b)}")
+      if c.orderPreserving then
+        assertEquals(sign(T.compare(ea, eb)), sign(S.compare(a, b)), s"${c.name}: order on ${S.show(a)} vs ${S.show(b)}")
+      else assertEquals(ea == eb, a == b, s"${c.name}: injective on ${S.show(a)} vs ${S.show(b)}")
       assertEquals(T.startsWith(ea, eb), S.startsWith(a, b), s"${c.name}: prefixes on ${S.show(a)} vs ${S.show(b)}")
       c.peel match
         case Peel.Width(n) => assertEquals(T.length(ea), n * S.length(a))
         case Peel.Automaton(_, _, bound) =>
           assert(c.split(ea).forall(w => bound.forall(T.length(w) <= _)), s"${c.name}: a codeword beyond the bound")
+        case Peel.LengthPrefixed(maxBytes, _) =>
+          assert(c.split(ea).forall(w => T.length(w) <= maxBytes + 1), s"${c.name}: a codeword beyond the bound")
 
-  test("every code is a prefix-free, order-preserving monoid embedding") {
+  test("every code is a prefix-free monoid embedding, order-preserving but for the length-prefix code") {
     val table = SymbolTable.of(pool)
     lawful(FibonacciCode(table), symWord)
     lawful(CStringCode.bounded(table), symWord)
     lawful(InternedBytesCode(table), symWord)
-    lawful(InternedBytesCode(table, 1), symWord)
+    lawful(LengthPrefixCode.bounded(table), symWord)
+    lawful(LengthPrefixCode(255), symWord)
+    lawful(LengthPrefixCode(255, LengthPrefixCode.Spelling.Integer), intWord)
+    lawful(LengthPrefixCode(9, LengthPrefixCode.Spelling.Integer), intWord)
     lawful(BitsAsBytes, bitWord)
     lawful(BytesAsBits, byteWord)
     lawful(BitsAsSymbols(), bitWord)
@@ -363,6 +393,45 @@ class WordLanguagesCheck extends FunSuite:
     for (what, p, e) <- handWritten do n += allFromSymbols(p, e, what)
     System.out.println(s"WORDS: $n commuting squares over ${handWritten.length} hand-written programs")
     nonVacuous("hand-written", floor = 1.0)
+  }
+
+  test("length-prefixed bytes: the bound is the code's size, a longer symbol has no codeword, integers spell as two's complement") {
+    // "\uD834\uDD1E" is 6 bytes of CESU-8: no codeword under a 4-byte bound, one under the table's own
+    val table = SymbolTable.of(pool)
+    assertEquals(LengthPrefixCode.bounded(table).maxBytes, 6)
+    assertEquals(LengthPrefixCode.bounded(table, cap = 4).maxBytes, 4)
+    intercept[NoCodeword](LengthPrefixCode(4).encode(PathValue("\uD834\uDD1E" :: Nil)))
+    assertEquals(LengthPrefixCode(4).encode(PathValue("ab" :: "é" :: Nil)), Bytes.fromInts(Vector(2, 0x61, 0x62, 2, 0xC3, 0xA9)))
+    // PathMap's OEIS benchmark: BigInt::to_signed_bytes_be behind a length byte
+    val ints = LengthPrefixCode(255, LengthPrefixCode.Spelling.Integer)
+    assertEquals(ints.encode(PathValue("0" :: "128" :: "-129" :: Nil)), Bytes.fromInts(Vector(1, 0, 2, 0, 128, 2, 0xFF, 0x7F)))
+    intercept[NoCodeword](ints.encode(PathValue("007" :: Nil)))       // not canonical: "7" spells the same
+    intercept[NoCodeword](ints.encode(PathValue("a" :: Nil)))
+    // the decoder has a state per byte still to read: maxBytes + 1 routines decode an Iteration, and
+    // they count down, so none recurses; TailsUnion is one routine whatever the bound
+    for maxBytes <- Vector(1, 4, 63) do
+      val p = WProgram[PathValue](Union(Iteration(Mention(SpaceMention("x")), PathRef("h"), SpaceMention("t"), Singleton(WPath.Deref(PathRef("h")))),
+                             TailsUnion(Mention(SpaceMention("x")))))
+      val tp = Translate(LengthPrefixCode(maxBytes)).program(p)
+      val decoders = tp.routines.keys.count(_.s.matches("§iter\\d+\\.q\\d+"))
+      assertEquals(decoders, maxBytes + 1, s"maxBytes $maxBytes: ${tp.routines.keys.map(_.s).toVector.sorted}")
+      assertEquals(tp.routines.keys.count(_.s.startsWith("§tails∪")), 1)
+      assert(acyclic(callGraph(tp)), s"maxBytes $maxBytes: a length-prefixed decoder recurses")
+    // Range and Fold, which order paths, have no translation
+    intercept[Translate.Unordered](Translate(LengthPrefixCode(4)).program(WProgram(Range(Mention[PathValue](SpaceMention("x")), 1, 2))))
+  }
+
+  test("the length-prefix code with integer spellings commutes with evaluation on random integer programs") {
+    var n = 0
+    startSweep()
+    for seed <- 0 until 300 do
+      val r = new Random(seed * 0x9E3779B1L + 7)
+      val p = WProgram(randProg(4, Vector("x", "y"), Vector("p"), intTerm, r))
+      val e = randEnv(p, intTerm, r)
+      n += lengthPrefixed(LengthPrefixCode(255, LengthPrefixCode.Spelling.Integer), p, e, s"random integer program $seed")
+      n += lengthPrefixed(LengthPrefixCode(9, LengthPrefixCode.Spelling.Integer), p, e, s"random integer program $seed")
+    System.out.println(s"WORDS: $n commuting squares over random integer programs")
+    nonVacuous("random integer programs")
   }
 
   test("a symbol a grounded function invents has no interned codeword, and says so") {
