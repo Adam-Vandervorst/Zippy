@@ -1,0 +1,15 @@
+{
+  "primaryVariants": 22,
+  "largeVariants": 14,
+  "cppSources": 108,
+  "evaluatorRows": 290,
+  "omittedEvaluatorRows": 0,
+  "exactNativeResults": 108,
+  "sourceHashesVerified": 81,
+  "exactRadixReferenceResults": 44,
+  "sourceBytes": 34188777,
+  "hostCallbackArtifacts": 0,
+  "additionalZipperAttempts": 3,
+  "additionalZipperMeasured": 3,
+  "unmeasuredEvaluatorRows": 0
+}

@@ -27,10 +27,17 @@ object PathItem:
     def isVariable: Boolean = variableNameOf(item).isDefined
     def variableName: Option[String] = variableNameOf(item)
 
+/** Name-based identity; exact and upper length hints are compile-time annotations. */
 case class PathRef(s: String):
   val lengthHint = -1
+  val maxLengthHint = -1
   def known(length: Int): PathRef =
-    if lengthHint == length then this else new PathRef(s) { override val lengthHint = length }
+    if lengthHint == length && maxLengthHint == length then this
+    else new PathRef(s) { override val lengthHint = length; override val maxLengthHint = length }
+  def bounded(maxLength: Int): PathRef =
+    require(maxLength >= 0)
+    if maxLengthHint == maxLength then this
+    else new PathRef(s) { override val maxLengthHint = maxLength }
 
 enum Path:
   case Deref(pr: PathRef)
@@ -409,8 +416,8 @@ object ReferenceHints:
         val restSize = Option.when(rest.sizeHint >= 0)(rest.sizeHint).orElse(uniformTailGroupSize(taggedSource))
         val taggedRest = hinted(rest, restSize)
         val bodyEnvironment = HintEnvironment(
-          environment.pathHints.updated(symbol, 1),
-          restSize.fold(environment.spaceHints)(environment.spaceHints.updated(rest, _))
+          if symbol.s == "_" then environment.pathHints else environment.pathHints.updated(symbol, 1),
+          if rest.s == "_" then environment.spaceHints else restSize.fold(environment.spaceHints)(environment.spaceHints.updated(rest, _))
         )
         Space.Iteration(
           taggedSource,
@@ -423,7 +430,7 @@ object ReferenceHints:
         val taggedInitial = recp(initial, environment)
         val initialLength = pathLength(taggedInitial)
         val updateProbeEnvironment = HintEnvironment(
-          environment.pathHints.updated(symbol, 1) ++ initialLength.map(acc -> _),
+          environment.pathHints ++ Option.when(symbol.s != "_")(symbol -> 1) ++ initialLength.filter(_ => acc.s != "_").map(acc -> _),
           environment.spaceHints
         )
         val taggedUpdate0 = recp(update, updateProbeEnvironment)
@@ -436,8 +443,8 @@ object ReferenceHints:
         val restSize = Option.when(rest.sizeHint >= 0)(rest.sizeHint).orElse(uniformTailGroupSize(taggedSource))
         val taggedRest = hinted(rest, restSize)
         val bodyEnvironment = HintEnvironment(
-          environment.pathHints.updated(symbol, 1) ++ accumulatorLength.map(acc -> _),
-          restSize.fold(environment.spaceHints)(environment.spaceHints.updated(rest, _))
+          environment.pathHints ++ Option.when(symbol.s != "_")(symbol -> 1) ++ accumulatorLength.filter(_ => acc.s != "_").map(acc -> _),
+          if rest.s == "_" then environment.spaceHints else restSize.fold(environment.spaceHints)(environment.spaceHints.updated(rest, _))
         )
         Space.Fold(
           taggedSource,
@@ -460,7 +467,7 @@ object ReferenceHints:
           taggedVariable,
           recs(step, HintEnvironment(
             environment.pathHints,
-            variableSize.fold(environment.spaceHints)(environment.spaceHints.updated(variable, _))
+            if variable.s == "_" then environment.spaceHints else variableSize.fold(environment.spaceHints)(environment.spaceHints.updated(variable, _))
           ))
         )
       case Space.Wrap(src, prefix) => Space.Wrap(recs(src, environment), recp(prefix, environment))
@@ -533,12 +540,29 @@ object LiteralCodec:
 
 object PathConstantCodec:
   private val emptyMarker = "path64:"
+  private val marker = "path16:"
+
+  private def encodeItem(item: PathItem): String =
+    val bytes = item.show.toVector.flatMap(c => Vector((c.toInt >>> 8).toByte,c.toByte)).toArray
+    "S" + Base64.getEncoder.encodeToString(bytes)
+
+  private def decodeItem(item: String): PathItem =
+    require(item.startsWith("S"),"invalid encoded path item")
+    val bytes = Base64.getDecoder.decode(item.substring(1))
+    require(bytes.length % 2 == 0,"invalid UTF-16 path item")
+    PathItem(bytes.grouped(2).map(pair => (((pair(0)&255)<<8)|(pair(1)&255)).toChar).mkString)
 
   def encode(path: PathValue): String =
-    if path.items.isEmpty then emptyMarker else path.show
+    if path.items.isEmpty then emptyMarker
+    else if path.show == emptyMarker || path.show.startsWith(marker) || path.items.exists(p =>
+        p.show.isEmpty || p.show.contains('.') || p.show.exists(Character.isSurrogate)) then
+      marker + path.items.map(encodeItem).mkString(".")
+    else path.show
 
   def decode(constant: String): PathValue =
-    if constant == emptyMarker then PathValue(Nil) else Syntax.parse(constant)
+    if constant == emptyMarker then PathValue(Nil)
+    else if constant.startsWith(marker) then PathValue(constant.substring(marker.length).split("\\.",-1).toList.map(decodeItem))
+    else Syntax.parse(constant)
 
 
 case class RoutinePtr(s: String)
@@ -552,17 +576,22 @@ case class Routine(name: RoutinePtr, refs: Vector[PathRef], mentions: Vector[Spa
 //    })(body), List(Lower.IterateSingleton_Deref, Lower.LiteralSpaceOps, Lower.SingletonConst_Literal, Lower.ConcatSingleton_Iter, Lower.IterUnion_Indep, Lower.Wrap_Iter, Lower.Iter_Ident, Lower.Concat_Path, Lower.IterateLiteral_Union, Lower.UnwrapConcat_Unwraps, Lower.SingletonComposition_Wrap, Lower.SingletonSpaceOp_PathOp, Lower.SingletonRestriction_Unwrap)))
 
 def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceContext = SpaceContextMap(Map.empty), rc: PartialFunction[RoutinePtr, Routine] = PartialFunction.empty): SpaceValue =
+  if RadixTranslationAudit.enabled then
+    RadixTranslationAudit.evaluate(s, pc, sc, rc) { (pc, sc) => evalReference(s)(using pc, sc, rc) }
+  else evalReference(s)
+
+private def evalReference(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceContext = SpaceContextMap(Map.empty), rc: PartialFunction[RoutinePtr, Routine] = PartialFunction.empty): SpaceValue =
   import PathItemOrder.given
 
   val staticSpaceMemo = java.util.IdentityHashMap[Space, java.lang.Boolean]()
   val staticValueMemo = java.util.IdentityHashMap[Space, Set[PathValue]]()
 
   def recp(x: Path): List[PathItem] = x match
-    case Path.Deref(pr) => pc.resolve(pr).items
+    case Path.Deref(pr) => RadixTranslationAudit.path(pc.resolve(pr)).items
     case Path.Constant(pi) => pi.items
     case Path.Concat(l, r) => recp(l) ++ recp(r)
-    case Path.GroundedPP(p, f) => f(PathValue(recp(p))).items
-    case Path.GroundedSP(s, f) => f(SpaceValue(recs(s))).items
+    case Path.GroundedPP(p, f) => RadixTranslationAudit.path(f(PathValue(recp(p)))).items
+    case Path.GroundedSP(s, f) => RadixTranslationAudit.path(f(SpaceValue(recs(s)))).items
 
   def staticPath(p: Path): Boolean = p match
     case Path.Deref(_) => false
@@ -627,7 +656,7 @@ def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceC
         case _ => eval(body)(using pctx, sctx, rc).paths
 //      println(s"called ${rp.s}(${pctx.m.map((pr, pv) => pr.s ++ ":" ++ pv.show).mkString(", ")}; ${sctx.m.map((pr, pv) => pr.s ++ ":" ++ pv.show).mkString(", ")}) = ${SpaceValue(res).show}")
       res
-    case Space.Mention(p) => sc.resolve(p).paths
+    case Space.Mention(p) => RadixTranslationAudit.space(sc.resolve(p)).paths
     case Space.Singleton(p) => Set(PathValue(recp(p)))
     case Space.Literal(SpaceValue(ps)) => ps
     case Space.Union(x, y) => recs(x) union recs(y)
@@ -726,8 +755,8 @@ def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceC
         current = next
       current.paths
     case Space.Raffination(x_e, y_e) => recs(Space.Subtraction(x_e, Space.Restriction(x_e, y_e)))
-    case Space.GroundedPS(p, f) => f(PathValue(recp(p))).paths
-    case Space.GroundedSS(s, f) => f(SpaceValue(recs(s))).paths
+    case Space.GroundedPS(p, f) => RadixTranslationAudit.space(f(PathValue(recp(p)))).paths
+    case Space.GroundedSS(s, f) => RadixTranslationAudit.space(f(SpaceValue(recs(s)))).paths
     case Space.Range(x, start, end) =>
       val values = recs(x)
       val (lo, hi) = RangeBounds.normalize(values.size, start, end)
@@ -737,6 +766,7 @@ def eval(s: Space)(using pc: PathContext = PathContextMap(Map.empty), sc: SpaceC
   val result = SpaceValue(recs(s))
   ResultSpaceSizeAudit.observe(s, result)(using pc, sc, rc)
   result
+
 
 enum GraphNodeConstantRole:
   case Semantic, BinderName
@@ -776,7 +806,9 @@ class RecursiveOpGraph(var root: Node[(Int, Int)],
   def level: Int = parent.fold(0)(_.level + 1)
   def show: String = s"${root.show}\n" + nodes.zipWithIndex.map((n_g, i) => n_g.fold(
     n => s"$i ${n.show}",
-    g => s"$i ${g.show.split('\n').head}\n" ++ g.show.split('\n').tail.map(l => s"  $l").mkString("\n")
+    g =>
+      val lines=g.show.split('\n')
+      s"$i ${lines.head}\n" ++ lines.tail.map(l => s"  $l").mkString("\n")
   )).mkString("\n")
   def storeLiteral(value: SpaceValue): String =
     val id = literalPool.length
@@ -809,7 +841,10 @@ class RecursiveOpGraph(var root: Node[(Int, Int)],
     else if desired_level < level then parent.get.lookup(pos)
     else throw RuntimeException(s"Not in tree $pos")
   def find(pred: Node[(Int, Int)] => Boolean): Option[(Int, Int)] =
-    nodes.zipWithIndex.collectFirst{ case (x, i) if x.left.exists(pred) => level -> i } match
+    // Binder lookups normally stop at the first few nodes. Building an eager
+    // zip of a large lowered scanner for every read made graph construction
+    // quadratic and allocated entire graph-sized arrays on every lookup.
+    nodes.iterator.zipWithIndex.collectFirst{ case (x, i) if x.left.exists(pred) => level -> i } match
       case None => ()
       case Some(p) => return Some(p)
     var curr = this
@@ -821,7 +856,23 @@ class RecursiveOpGraph(var root: Node[(Int, Int)],
         case Some(p) => return Some(p)
     None
 
-def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpGraph =
+/** Optional native lowering for existing grounded operations and proven
+  * automaton idioms. Payloads exist only in the compile-time operation graph.
+  */
+trait NativeGraphLowering:
+  def pp(f: PathValue => PathValue): String
+  def sp(f: SpaceValue => PathValue): String
+  def ps(f: PathValue => SpaceValue): String
+  def ss(f: SpaceValue => SpaceValue): String
+  def space(s: Space): Option[(String, String, Vector[Space])] = None
+  /** A proven ordinary path-binding recursor, fused into a native zipper loop.
+    * This extends compiler IR only; the language retains exactly its cases.
+    */
+  def pathIteration(s: Space): Option[(Routine,Vector[Path],Vector[Space])] = None
+  def insidePathIteration[A](name: RoutinePtr)(body: => A): A = body
+
+def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None,
+              native: Option[NativeGraphLowering] = None): RecursiveOpGraph =
   val routine = ReferenceHints.tag(r)
   val g = RecursiveOpGraph(Node("Routine", routine.name.s, "space", Vector()), caller, ArrayBuffer.empty)
   for (pr, i) <- routine.refs.zipWithIndex do
@@ -843,11 +894,25 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
     case Path.Concat(l, r) =>
       g.store(Node("Concat", "", "path", Vector(recp(l), recp(r))))
     case Path.GroundedPP(p, f) =>
-      throw UnsupportedOperationException("operation-graph backend does not serialize Path.GroundedPP")
+      val hooks = native.getOrElse(throw UnsupportedOperationException("operation-graph backend does not serialize Path.GroundedPP"))
+      g.store(Node("GroundedPP", hooks.pp(f), "path", Vector(recp(p))))
     case Path.GroundedSP(s, f) =>
-      throw UnsupportedOperationException("operation-graph backend does not serialize Path.GroundedSP")
+      val hooks = native.getOrElse(throw UnsupportedOperationException("operation-graph backend does not serialize Path.GroundedSP"))
+      g.store(Node("GroundedSP", hooks.sp(f), "path", Vector(recs(s))))
 
   def recs(x: Space): (Int, Int) =
+    native.flatMap(_.pathIteration(x)) match
+      case Some((body,paths,spaces)) =>
+        val inputs=paths.map(recp)++spaces.map(recs)
+        val child=native.get.insidePathIteration(body.name) { transpile(body,Some(g),native) }
+        child.root=Node("NativePathIteration",body.refs.size.toString,"space",inputs)
+        g.store(child)
+      case None => native.flatMap(_.space(x)) match
+        case Some((operation, payload, inputs)) =>
+          g.store(Node(operation, payload, "space", inputs.map(recs)))
+        case None => plainSpace(x)
+
+  def plainSpace(x: Space): (Int, Int) =
     x match
       case Space.Empty =>
         g.store(Node("Empty", "", "space", Vector()))
@@ -899,7 +964,7 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
           Vector(symbol),
           Vector(rest),
           templates
-        ), Some(g))
+        ), Some(g), native)
         rog.root = Node("Iteration", symbol.s, "space", Vector(s))
         g.store(rog)
       case Space.Fold(src, initial, acc, symbol, rest, templates, update) =>
@@ -915,7 +980,7 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
           Vector(acc, symbol),
           Vector(rest),
           packed
-        ), Some(g))
+        ), Some(g), native)
         rog.root = Node("Fold", symbol.s, "space", Vector(s, init))
         g.store(rog)
       case Space.Fixpoint(initial, variable, step) =>
@@ -925,13 +990,15 @@ def transpile(r: Routine, caller: Option[RecursiveOpGraph] = None): RecursiveOpG
           Vector.empty,
           Vector(variable),
           step
-        ), Some(g))
+        ), Some(g), native)
         rog.root = Node("Fixpoint", variable.s, "space", Vector(init))
         g.store(rog)
       case Space.GroundedPS(p, f) =>
-        throw UnsupportedOperationException("operation-graph backend does not serialize Space.GroundedPS")
+        val hooks = native.getOrElse(throw UnsupportedOperationException("operation-graph backend does not serialize Space.GroundedPS"))
+        g.store(Node("GroundedPS", hooks.ps(f), "space", Vector(recp(p))))
       case Space.GroundedSS(s, f) =>
-        throw UnsupportedOperationException("operation-graph backend does not serialize Space.GroundedSS")
+        val hooks = native.getOrElse(throw UnsupportedOperationException("operation-graph backend does not serialize Space.GroundedSS"))
+        g.store(Node("GroundedSS", hooks.ss(f), "space", Vector(recs(s))))
       case Space.Range(x, start, end) =>
         g.store(Node("Range", s"$start:$end", "space", Vector(recs(x))))
 
@@ -1305,11 +1372,17 @@ def optimize_sharing(g: RecursiveOpGraph,
   def toOutputNode(n: Node[(Int, Int)]): Node[(Int, Int)] =
     n.map((lm, xm) => stack(lm)._2(xm))
   var c = 0
+  // Inputs refer only to earlier coordinates, whose forwarding is already
+  // final. Index the first local canonical node instead of rescanning the
+  // entire source graph for every node (quadratic on expanded digit graphs).
+  // A local match always exists in the old find: the current node itself.
+  val canonicalNodes = collection.mutable.HashMap.empty[Node[(Int, Int)], Int]
   val canonicalSubgraphs = collection.mutable.HashMap.empty[Int, ArrayBuffer[(Int, RecursiveOpGraph)]]
   for (n, j) <- g.nodes.zipWithIndex do n match
     case Left(n) =>
       val canonical = forwardNode(n).getOrElse(throw RuntimeException(s"cannot remap node ${n.show} at level $l"))
-      val (l2, i) = g.find(m => forwardNode(m).contains(canonical)).get
+      val l2 = l
+      val i = canonicalNodes.getOrElseUpdate(canonical, j)
       if (l, i) == (l2, j) then
         r.store(toOutputNode(canonical))
         stack(l2)._2.update(i, l -> c)
@@ -1345,7 +1418,7 @@ def push_out(g: RecursiveOpGraph, stack: ArrayBuffer[LongMap[(Int, Int)]] = Arra
   def pred(g: RecursiveOpGraph, n: Node[(Int, Int)], pos: (Int, Int), gather: Boolean): Boolean =
     (pos._2 != g.nodes.length - 1) &&
     n.inputs.forall((l, x) => l < pos._1 && (stack(l)(x)._1 < lb || (stack(l)(x)._1 == lb && stack(l)(x)._2 < jb))) &&
-    !n.operation.startsWith("Extract")
+    !n.operation.startsWith("Extract") && !n.operation.startsWith("Grounded") && n.operation != "Call"
 
   def gather(g: RecursiveOpGraph, r: RecursiveOpGraph): Unit =
     val lr = g.level
@@ -1415,6 +1488,7 @@ def hoist_loop_invariant_subgraphs(g: RecursiveOpGraph): RecursiveOpGraph =
       hoistInto.nonEmpty &&
         index != src.nodes.length - 1 &&
         !node.operation.startsWith("Extract") &&
+        !node.operation.startsWith("Grounded") && node.operation != "Call" &&
         node.inputs.forall((level, _) => level < out.level)
 
     for (entry, index) <- src.nodes.zipWithIndex do entry match
@@ -1707,7 +1781,7 @@ object Lower:
     collect(s)(ppre = { case Path.Deref(`pr`) => () })._2.nonEmpty
 
   private def independentOf(s: Space, symbol: PathRef, rest: SpaceMention): Boolean =
-    !usesRef(s, symbol) && !usesMention(s, rest)
+    (symbol.s == "_" || !Matching.freeRefs(s)(symbol)) && (rest.s == "_" || !Matching.freeMentions(s)(rest))
 
   private val epsilonSpace: Space = Space.Singleton(Path.ZERO)
 
@@ -2306,8 +2380,8 @@ object Lower:
     case Space.Fold(Space.Empty, _, _, _, _, _, _) => Space.Empty
     case Space.Fold(src, _, acc, symbol, rest, body, _) if !usesRef(body, acc) =>
       Space.Iteration(src, symbol, rest, body)
-    case Space.Iteration(src, _, rest, Space.Mention(sm)) if sm == rest => Space.TailsUnion(src)
-    case Space.Iteration(src, symbol, rest, body) if hasStaticHead(src) && !usesRef(body, symbol) && !usesMention(body, rest) => body
+    case Space.Iteration(src, _, rest, Space.Mention(sm)) if rest.s != "_" && sm == rest => Space.TailsUnion(src)
+    case Space.Iteration(src, symbol, rest, body) if hasStaticHead(src) && independentOf(body, symbol, rest) => body
     case Space.Fixpoint(initial, variable, Space.Mention(sm)) if sm == variable => initial
     case Space.Fixpoint(initial, variable, Space.Union(Space.Mention(sm), static)) if sm == variable && !usesMention(static, variable) =>
       Space.Union(initial, static)
@@ -2348,25 +2422,21 @@ object Lower:
   })
 
   val Iter_Ident = subs(_: Space)(PartialFunction.empty, {
-    case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Deref(pr))) if symbol == pr && sm == rest
+    case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Deref(pr))) if symbol.s != "_" && rest.s != "_" && symbol == pr && sm == rest
     => Space.Subtraction(src, Space.Singleton(Path.ZERO))
-    case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Concat(prefix, Path.Deref(pr)))) if symbol == pr && sm == rest && {
-      val (soc, poc) = collect(Space.Singleton(prefix))({ case Space.Mention(`rest`) => () }, { case Path.Deref(`symbol`) => () })
-      soc.isEmpty && poc.isEmpty
-    } => Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
-    case Space.Iteration(src, symbol, rest, Space.Composition(Space.Singleton(Path.Concat(prefix, Path.Deref(pr))), Space.Mention(sm))) if symbol == pr && sm == rest && {
-      val (soc, poc) = collect(Space.Singleton(prefix))({ case Space.Mention(`rest`) => () }, { case Path.Deref(`symbol`) => () })
-      soc.isEmpty && poc.isEmpty
-    } => Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
+    case Space.Iteration(src, symbol, rest, Space.Wrap(Space.Mention(sm), Path.Concat(prefix, Path.Deref(pr))))
+        if symbol.s != "_" && rest.s != "_" && symbol == pr && sm == rest && independentOf(Space.Singleton(prefix), symbol, rest) =>
+      Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
+    case Space.Iteration(src, symbol, rest, Space.Composition(Space.Singleton(Path.Concat(prefix, Path.Deref(pr))), Space.Mention(sm)))
+        if symbol.s != "_" && rest.s != "_" && symbol == pr && sm == rest && independentOf(Space.Singleton(prefix), symbol, rest) =>
+      Space.Wrap(Space.Subtraction(src, Space.Singleton(Path.ZERO)), prefix)
   })
 
   val inline = (ctx: PartialFunction[RoutinePtr, Routine]) ?=> subs(_: Space)(spost = {
     case Space.Call(ctx(r), refs, mentions) =>
       val refmap = (r.refs zip refs).toMap
       val mentionmap = (r.mentions zip mentions).toMap
-      subs(r.body)(PartialFunction.empty,
-        spost = { case Space.Mention(mentionmap(rhs)) => rhs },
-        ppost = { case Path.Deref(refmap(rhs)) => rhs })
+      Matching.subst(r.body, sm = mentionmap, pm = refmap)
   })
 end Lower
 
@@ -2774,6 +2844,7 @@ object Supercompiler:
       case _ => false
 
   val defaultSourcePasses: Vector[(String, Space => Space)] = Vector(
+    "evidence-elimination" -> EvidenceElimination.apply,
     "algebraic-identities" -> Lower.AlgebraicIdentities,
     "constant-paths" -> Lower.Concat_Path,
     "constant-spaces" -> Lower.ConstantOps,

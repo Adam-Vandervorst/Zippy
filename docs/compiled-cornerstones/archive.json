@@ -1,0 +1,11 @@
+{
+  "archive": "cornerstone-review.tar.gz",
+  "sha256": "eb830dacabc9ea71bd50f5c705085f824376a3e25733eee2ce8de963031f42a8",
+  "bytes": 9778556,
+  "files": 546,
+  "cppSources": 108,
+  "sourceBytes": 33206744,
+  "graphDumps": 108,
+  "standalonePrograms": 108,
+  "sourceCommit": "3fe28202545da451197266a1d73f826c6cc9d4a7"
+}

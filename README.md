@@ -11,15 +11,21 @@ That paper introduces the algebra through family queries, graph algorithms,
 Game of Life, semi-naive Datalog, and fuzzy temperature search. This README is
 only the repository guide.
 
+Retained validation logs use `<node-home>` in place of machine-specific home
+directories; their test results and timing data are preserved.
+
 ## Status
 
 The project contains working implementations of:
 
 - the direct `Set[PathValue]` reference semantics;
+- matching bit and byte languages, reference backends, and eight encoding translations, including length-prefixed strings (see [Bit and Byte Zippy](docs/RADIX_LANGUAGES.md));
 - an interned `IntMap` trie runtime;
+- a C++17 / OpenFst backend for symbols, bits, and bytes (see [backend usage](docs/OPENFST_BACKEND.md));
+- a Rust / PathMap compiler for byte executor graphs, including all operations and the symbol/bit-to-byte translations (see [backend usage](docs/PATHMAP_BACKEND.md));
 - a virtual zipper evaluator with focus/context movement;
 - recursive operation-graph lowering and direct trie execution;
-- source optimization and positive supercompilation;
+- source optimization and positive supercompilation, including [consumer/producer evidence elimination](docs/EVIDENCE_ELIMINATION.md);
 - generated egglog, Z3, and Vampire proof artifacts;
 - dependent expression/space fuzzers and differential backend verification;
 - benchmark suites for the cornerstone MORKL programs.
@@ -33,9 +39,17 @@ See [Proof Status](#proof-status) and [`fallbacks.md`](docs/fallbacks.md).
 | Path | Purpose |
 | --- | --- |
 | `src/main/scala/MORKL.scala` | language syntax, reference evaluator, operation graphs, optimization, and `execT` |
+| `src/main/scala/RadixLanguage.scala` | bit/byte syntax, reference evaluators, and byte zipper model |
+| `src/main/scala/RadixTranslations.scala` | symbol/bit/byte translation entry points |
+| `src/main/scala/EncodingCompiler.scala` | boundary-aware lowering using existing operations and routines |
+| `src/main/scala/OpenFstBackend.scala` | C++ transpiler, native sessions, and standalone export |
+| `src/main/cpp/` | OpenFst acceptor runtime, CMake targets, independent model tests, and microbenchmarks |
+| `src/main/scala/RustPathMapBackend.scala` | Rust compiler, native sessions, graph entry point, and grounded function bindings |
+| `src/main/rust/pathmap/` | pinned PathMap runtime, independent path-set model tests, and native benchmarks |
 | `src/main/scala/TrieSpace.scala` | interned trie representation and native algebra |
 | `src/main/scala/ZipperSpace.scala` | virtual zipper operators, traversal, context, and `execZ` |
 | `src/main/scala/Supercompiler.scala` | positive supercompiler and residualization |
+| `src/main/scala/EvidenceElimination.scala` | capture-aware consumer/producer simplification before encoding |
 | `src/main/scala/Fuzzer.scala` | reusable distribution and corpus machinery |
 | `src/main/scala/ProofArtifacts.scala` | generated bounded and unbounded proof obligations |
 | `src/test/scala/` | unit, differential, corpus, proof-generation, and benchmark suites |
@@ -191,6 +205,12 @@ row is timed.
 
 See:
 
+- [Rust PathMap backend, all operations and byte encodings](docs/PATHMAP_BACKEND.md)
+- [OEIS reproduced with Zippy](docs/OEIS_BENCHMARK.md)
+- [PathMap and OpenFst results by example, all evaluators](docs/pathmap-adiabatic-benchmarks/README.md)
+- [Standalone Rust cornerstone sources](docs/compiled-cornerstones-rust/README.md)
+- [Cornerstone results by example, all evaluators and C++ dialects](docs/cornerstone-benchmarks/README.md)
+- [Compiled cornerstone sources for manual review](docs/compiled-cornerstones/README.md)
 - [`TRIE_RUNTIME.md`](docs/TRIE_RUNTIME.md)
 - [`TRIE_BENCHMARKS.md`](docs/TRIE_BENCHMARKS.md)
 - [`ZIPPER_ALGEBRA_BENCHMARKS.md`](docs/ZIPPER_ALGEBRA_BENCHMARKS.md)

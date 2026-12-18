@@ -89,11 +89,11 @@ object Matching:
       case Space.Restriction(a, b) => recs(a, boundS); recs(b, boundS)
       case Space.Raffination(a, b) => recs(a, boundS); recs(b, boundS)
       case Space.Composition(a, b) => recs(a, boundS); recs(b, boundS)
-      case Space.Iteration(src, _, rest, body) => recs(src, boundS); recs(body, boundS + rest.s)
+      case Space.Iteration(src, _, rest, body) => recs(src, boundS); recs(body, boundS ++ Option.when(rest.s != "_")(rest.s))
       case Space.Fold(src, initial, _, _, rest, body, update) =>
-        recs(src, boundS); recp(initial, boundS); recs(body, boundS + rest.s); recp(update, boundS)
+        recs(src, boundS); recp(initial, boundS); recs(body, boundS ++ Option.when(rest.s != "_")(rest.s)); recp(update, boundS)
       case Space.Fixpoint(initial, variable, step) =>
-        recs(initial, boundS); recs(step, boundS + variable.s)
+        recs(initial, boundS); recs(step, boundS ++ Option.when(variable.s != "_")(variable.s))
       case Space.Wrap(src, p) => recs(src, boundS); recp(p, boundS)
       case Space.Unwrap(src, p) => recs(src, boundS); recp(p, boundS)
       case Space.TailsUnion(src) => recs(src, boundS)
@@ -129,9 +129,10 @@ object Matching:
       case Space.Restriction(a, b) => recs(a, boundP); recs(b, boundP)
       case Space.Raffination(a, b) => recs(a, boundP); recs(b, boundP)
       case Space.Composition(a, b) => recs(a, boundP); recs(b, boundP)
-      case Space.Iteration(src, sym, _, body) => recs(src, boundP); recs(body, boundP + sym.s)
+      case Space.Iteration(src, sym, _, body) => recs(src, boundP); recs(body, boundP ++ Option.when(sym.s != "_")(sym.s))
       case Space.Fold(src, initial, acc, sym, _, body, update) =>
-        recs(src, boundP); recp(initial, boundP); recs(body, boundP + acc.s + sym.s); recp(update, boundP + acc.s + sym.s)
+        val bodyBound = boundP ++ Vector(acc.s, sym.s).filter(_ != "_")
+        recs(src, boundP); recp(initial, boundP); recs(body, bodyBound); recp(update, bodyBound)
       case Space.Fixpoint(initial, _, step) =>
         recs(initial, boundP); recs(step, boundP)
       case Space.Wrap(src, p) => recs(src, boundP); recp(p, boundP)
@@ -204,6 +205,11 @@ object Matching:
     val (substPNames, substSNames) = substNames(sm, pm)
     val freshS = makeFresh(termSNames ++ substSNames ++ sm.keys.map(_.s), "s")
     val freshP = makeFresh(termPNames ++ substPNames ++ pm.keys.map(_.s), "p")
+    def renamedPath(original: PathRef): PathRef =
+      val next = PathRef(freshP())
+      if original.lengthHint >= 0 then next.known(original.lengthHint)
+      else if original.maxLengthHint >= 0 then next.bounded(original.maxLengthHint)
+      else next
 
     def activeFreeMentions(ss: Map[SpaceMention, Space], pp: Map[PathRef, Path]): Set[String] = substNames(ss, pp)._2
     def activeFreeRefs(ss: Map[SpaceMention, Space], pp: Map[PathRef, Path]): Set[String] = substNames(ss, pp)._1
@@ -233,7 +239,7 @@ object Matching:
         val renameS = activeFreeMentions(ssBody0, ppBody0)(rest.s)
         val renameP = activeFreeRefs(ssBody0, ppBody0)(sym.s)
         val rest2 = if renameS then SpaceMention(freshS()).known(rest.sizeHint) else rest
-        val sym2 = if renameP then PathRef(freshP()).known(sym.lengthHint) else sym
+        val sym2 = if renameP then renamedPath(sym) else sym
         val body2 = if renameS || renameP then renameBound(body,
           if renameS then Map(rest.s -> rest2) else Map.empty,
           if renameP then Map(sym.s -> sym2) else Map.empty) else body
@@ -246,8 +252,8 @@ object Matching:
         val freeS = activeFreeMentions(ssBody0, ppBody0)
         val freeP = activeFreeRefs(ssBody0, ppBody0)
         val rest2 = if freeS(rest.s) then SpaceMention(freshS()).known(rest.sizeHint) else rest
-        val acc2 = if freeP(acc.s) then PathRef(freshP()).known(acc.lengthHint) else acc
-        val sym2 = if freeP(sym.s) then PathRef(freshP()).known(sym.lengthHint) else sym
+        val acc2 = if freeP(acc.s) then renamedPath(acc) else acc
+        val sym2 = if freeP(sym.s) then renamedPath(sym) else sym
         val smap = List(rest.s -> rest2).filter((old, neu) => old != neu.s).toMap
         val pmap = List(acc.s -> acc2, sym.s -> sym2).filter((old, neu) => old != neu.s).toMap
         val body2 = if smap.nonEmpty || pmap.nonEmpty then renameBound(body, smap, pmap) else body
@@ -281,6 +287,11 @@ object Matching:
     val (pnames, snames) = spaceNames(s)
     val freshS = makeFresh(snames, "bound$s")
     val freshP = makeFresh(pnames, "bound$p")
+    def renamedPath(original: PathRef): PathRef =
+      val next=PathRef(freshP())
+      if original.lengthHint >= 0 then next.known(original.lengthHint)
+      else if original.maxLengthHint >= 0 then next.bounded(original.maxLengthHint)
+      else next
     def recp(p: Path, smap: Map[String, SpaceMention], pmap: Map[String, PathRef]): Path = p match
       case Path.Deref(pr) => pmap.get(pr.s).map(Path.Deref(_)).getOrElse(p)
       case Path.Constant(_) => p
@@ -299,19 +310,22 @@ object Matching:
       case Space.Raffination(a, b) => Space.Raffination(recs(a, smap, pmap), recs(b, smap, pmap))
       case Space.Composition(a, b) => Space.Composition(recs(a, smap, pmap), recs(b, smap, pmap))
       case Space.Iteration(src, sym, rest, body) =>
-        val sym2 = PathRef(freshP()).known(sym.lengthHint)
+        val sym2 = renamedPath(sym)
         val rest2 = SpaceMention(freshS()).known(rest.sizeHint)
-        Space.Iteration(recs(src, smap, pmap), sym2, rest2, recs(body, smap + (rest.s -> rest2), pmap + (sym.s -> sym2)))
+        Space.Iteration(recs(src, smap, pmap), sym2, rest2, recs(body,
+          if rest.s == "_" then smap else smap + (rest.s -> rest2),
+          if sym.s == "_" then pmap else pmap + (sym.s -> sym2)))
       case Space.Fold(src, initial, acc, sym, rest, body, update) =>
-        val acc2 = PathRef(freshP()).known(acc.lengthHint)
-        val sym2 = PathRef(freshP()).known(sym.lengthHint)
+        val acc2 = renamedPath(acc)
+        val sym2 = renamedPath(sym)
         val rest2 = SpaceMention(freshS()).known(rest.sizeHint)
-        val smap2 = smap + (rest.s -> rest2)
-        val pmap2 = pmap + (acc.s -> acc2) + (sym.s -> sym2)
+        val smap2 = if rest.s == "_" then smap else smap + (rest.s -> rest2)
+        val pmap2 = pmap ++ Vector(acc.s -> acc2,sym.s -> sym2).filter(_._1 != "_")
         Space.Fold(recs(src, smap, pmap), recp(initial, smap, pmap), acc2, sym2, rest2, recs(body, smap2, pmap2), recp(update, smap2, pmap2))
       case Space.Fixpoint(initial, variable, step) =>
         val variable2 = SpaceMention(freshS()).known(variable.sizeHint)
-        Space.Fixpoint(recs(initial, smap, pmap), variable2, recs(step, smap + (variable.s -> variable2), pmap))
+        Space.Fixpoint(recs(initial, smap, pmap), variable2, recs(step,
+          if variable.s == "_" then smap else smap + (variable.s -> variable2), pmap))
       case Space.Wrap(src, p) => Space.Wrap(recs(src, smap, pmap), recp(p, smap, pmap))
       case Space.Unwrap(src, p) => Space.Unwrap(recs(src, smap, pmap), recp(p, smap, pmap))
       case Space.TailsUnion(src) => Space.TailsUnion(recs(src, smap, pmap))
